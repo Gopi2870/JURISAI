@@ -83,10 +83,7 @@ async function uploadDocument() {
 
   showLoading('Uploading & extracting text…');
   try {
-    const resp = await fetch(`${API}/documents/upload`, {
-      method:'POST', headers:{'Authorization':'Bearer '+_token}, body:fd
-    });
-    if (!resp.ok) { const e=await resp.json(); throw new Error(e.error||'Upload failed'); }
+    await apiUpload('/documents/upload', fd);
     hideLoading(); showToast('Document uploaded!','success');
     _pendingFile = null;
     document.getElementById('upload-preview').style.display='none';

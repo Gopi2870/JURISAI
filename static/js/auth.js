@@ -18,11 +18,16 @@ function selectRole(el) {
   _selectedRole = el.dataset.role;
 }
 
+function isValidEmailClient(email) {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email || '');
+}
+
 async function doLogin() {
   clearErr('li-err');
   const email = document.getElementById('li-email').value.trim();
   const pass  = document.getElementById('li-pass').value;
   if (!email || !pass) return setErr('li-err','Email and password required');
+  if (!isValidEmailClient(email)) return setErr('li-err','Please enter a valid email address');
   showLoading('Signing in…');
   try {
     const r = await apiFetch('/auth/login', 'POST', {email, password:pass}, false);
@@ -39,6 +44,8 @@ async function doSignup() {
   const email = document.getElementById('su-email').value.trim();
   const pass  = document.getElementById('su-pass').value;
   if (!name||!email||!pass) return setErr('su-err','All fields required');
+  if (!isValidEmailClient(email)) return setErr('su-err','Please enter a valid email address');
+  if (pass.length < 8) return setErr('su-err','Password must be at least 8 characters');
   showLoading('Creating account…');
   try {
     const r = await apiFetch('/auth/signup','POST',{full_name:name,email,password:pass,role:_selectedRole},false);
@@ -79,6 +86,10 @@ async function doResetPassword() {
 function doLogout() {
   _token=''; _user=null; _activeCaseId=null;
   localStorage.removeItem('la_token'); localStorage.removeItem('la_user');
+  const sbAdmin = document.getElementById('sb-admin');
+  const sbDiv = document.getElementById('sb-admin-div');
+  if (sbAdmin) sbAdmin.style.display = 'none';
+  if (sbDiv) sbDiv.style.display = 'none';
   document.getElementById('app-shell').classList.remove('visible');
   document.getElementById('auth-screen').style.display='flex';
   showAuthTab('login');

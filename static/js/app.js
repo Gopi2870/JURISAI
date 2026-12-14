@@ -30,6 +30,14 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
+  // Auth form Enter-key submission
+  const bindEnter = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); fn(); } });
+  };
+  bindEnter('li-pass', doLogin);
+  bindEnter('su-pass', doSignup);
+  bindEnter('fp-email', doForgotPassword);
   // Mobile menu toggle
   if (window.innerWidth <= 700) {
     document.getElementById('menu-toggle').style.display = 'flex';
@@ -45,10 +53,9 @@ function showApp() {
   document.getElementById('tb-avatar').textContent = initials;
   document.getElementById('tb-user-name').textContent = _user?.full_name || '';
   document.getElementById('dash-welcome').textContent = `Welcome back, ${(_user?.full_name||'').split(' ')[0] || 'Counsellor'}!`;
-  if (_user?.role === 'admin') {
-    document.getElementById('sb-admin').style.display = 'flex';
-    document.getElementById('sb-admin-div').style.display = 'block';
-  }
+  const isAdmin = _user?.role === 'admin';
+  document.getElementById('sb-admin').style.display = isAdmin ? 'flex' : 'none';
+  document.getElementById('sb-admin-div').style.display = isAdmin ? 'block' : 'none';
   navigate('dashboard');
   loadDashboard();
 }
