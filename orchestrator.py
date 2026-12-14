@@ -84,13 +84,15 @@ class LegalAidOrchestrator:
         if self.document_context:
             enriched_summary = f"{summary}\n\n[Attached Case Evidence]\n{self.document_context}"
 
+        lang_kwargs = {"language": self.language} if self.language and self.language != "English" else {}
+
         # Stage: Research (RAG-enhanced)
         self.stage    = "research"
-        self.research = rag_agent.run(enriched_summary, jurisdiction, domain, self._app)
+        self.research = rag_agent.run(enriched_summary, jurisdiction, domain, self._app, **lang_kwargs)
 
         # Stage: Advice
         self.stage = "advice"
-        self.advice = advice_agent.run(enriched_summary, self.research, domain, jurisdiction)
+        self.advice = advice_agent.run(enriched_summary, self.research, domain, jurisdiction, **lang_kwargs)
 
         # Stage: Compliance check (auto, non-blocking)
         try:
@@ -208,11 +210,13 @@ class LegalAidOrchestrator:
             f"{self.country}, {self.state}".strip(", ") or "unspecified"
         )
 
+        doc_kwargs = {"language": self.language} if self.language and self.language != "English" else {}
         self.document = document_agent.run(
             intake_summary=intake_summary,
             domain=domain,
             jurisdiction=jurisdiction,
             document_type=doc_type,
+            **doc_kwargs,
         )
         self.stage = "complete"
         return self._build_complete_response(document_drafted=True)

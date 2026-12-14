@@ -4,6 +4,7 @@ actionable, plain-language guidance for the user.
 """
 
 import watsonx_client
+from services.i18n import language_prompt_directive
 
 SYSTEM_PROMPT = """You are a senior legal aid adviser helping people who cannot
 afford legal representation. You communicate complex legal information in plain,
@@ -33,7 +34,13 @@ substitute for advice from a qualified lawyer familiar with your specific facts.
 """
 
 
-def run(intake_summary: str, research_brief: str, domain: str, jurisdiction: str) -> str:
+def run(
+    intake_summary: str,
+    research_brief: str,
+    domain: str,
+    jurisdiction: str,
+    language: str = "English",
+) -> str:
     """
     Produce a personalised legal advice summary.
 
@@ -52,6 +59,7 @@ def run(intake_summary: str, research_brief: str, domain: str, jurisdiction: str
         f"=== CLIENT SITUATION ===\n{intake_summary}\n\n"
         f"=== LEGAL RESEARCH BRIEF ===\n{research_brief}\n\n"
         "Please provide comprehensive yet accessible legal advice for this client."
+        + language_prompt_directive(language)
     )
     return watsonx_client.chat(
         [{"role": "user", "content": user_msg}],
