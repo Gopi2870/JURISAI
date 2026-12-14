@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 57
-- **PRs Merged:** 57
+- **PRs Created:** 58
+- **PRs Merged:** 58
 - **Current Phase:** Phase 6 — Core functionality (PR 51–60)
 
 ## PR Log
@@ -69,3 +69,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 55 | 6 | Embed compliance and contract risk tables in PDF reports | `core/pr-055-enhanced-pdf-reports` | `7e30832` | https://github.com/Gopi2870/JURISAI/pull/55 | 114 passed | Pass | Merged | +166/-6 |
 | 56 | 6 | Add persistent AssistantThread model and thread endpoints | `core/pr-056-persistent-assistant-threads` | `7afa025` | https://github.com/Gopi2870/JURISAI/pull/56 | 115 passed | Pass | Merged | +226/-4 |
 | 57 | 6 | Add dedicated Legal Research Search API endpoint | `core/pr-057-legal-research-search-endpoint` | `955de94` | https://github.com/Gopi2870/JURISAI/pull/57 | 116 passed | Pass | Merged | +99/-2 |
+| 58 | 6 | Add CaseDeadline model, migration, and deadline tracker endpoints | `core/pr-058-case-deadlines-tracker` | `65ed584` | https://github.com/Gopi2870/JURISAI/pull/58 | 117 passed | Pass | Merged | +247/-3 |

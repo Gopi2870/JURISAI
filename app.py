@@ -35,6 +35,7 @@ from routes.documents import documents_bp
 from routes.health import health_bp
 from routes.helpers import InvalidJSONError
 from routes.knowledge import knowledge_bp
+from routes.lawyer import lawyer_bp
 from routes.reports import reports_bp
 from routes.research import research_bp
 from services.rate_limiter import register_rate_limiter
@@ -104,6 +105,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         assistant_bp,
         knowledge_bp,
         research_bp,
+        lawyer_bp,
         admin_bp,
     ):
         app.register_blueprint(bp)
