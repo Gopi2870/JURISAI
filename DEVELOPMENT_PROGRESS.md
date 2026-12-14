@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 88
-- **PRs Merged:** 88
+- **PRs Created:** 89
+- **PRs Merged:** 89
 - **Current Phase:** Phase 9 — Testing and performance (PR 81–90)
 
 ## PR Log
@@ -100,3 +100,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 86 | 9 | Add ThreadPoolExecutor task queue and async report jobs API | `perf/pr-086-async-task-queue` | `8ba99cf` | https://github.com/Gopi2870/JURISAI/pull/86 | 163 passed | Pass | Merged | +190/-2 |
 | 87 | 9 | Add gzip compression, ETag 304 support, and static Cache-Control | `perf/pr-087-gzip-etag-http-cache` | `902412f` | https://github.com/Gopi2870/JURISAI/pull/87 | 165 passed | Pass | Merged | +114/-2 |
 | 88 | 9 | Add concurrency stress and latency benchmark tests | `perf/pr-088-performance-concurrency-benchmarks` | `3ef3624` | https://github.com/Gopi2870/JURISAI/pull/88 | 167 passed | Pass | Merged | +76/-2 |
+| 89 | 9 | Add live multi-threaded WSGI HTTP server roundtrip smoke test | `test/pr-089-live-wsgi-smoke-suite` | `cf056d7` | https://github.com/Gopi2870/JURISAI/pull/89 | 168 passed | Pass | Merged | +89/-2 |

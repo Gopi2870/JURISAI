@@ -51,4 +51,4 @@ jobs:
           WATSONX_PROJECT_ID: ci-dummy-project
           SECRET_KEY: ci-test-secret-key-not-for-production-32bytes
         run: |
-          pytest -v --tb=short
+          pytest -v --tb=short --cov=. --cov-report=term-missing --cov-fail-under=85
