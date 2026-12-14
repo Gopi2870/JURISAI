@@ -15,7 +15,6 @@ Endpoints grouped by blueprint:
 import json
 import logging
 import os
-import uuid
 import threading
 
 from flask import Flask, request, jsonify, send_from_directory, g
@@ -29,6 +28,7 @@ from orchestrator import LegalAidOrchestrator
 from routes.auth import auth_bp
 from routes.cases import cases_bp
 from routes.dashboard import dashboard_bp
+from routes.documents import documents_bp
 from routes.helpers import InvalidJSONError, active_session_count, get_json_body, notify_user
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(cases_bp)
+    app.register_blueprint(documents_bp)
 
     # In-memory active session orchestrators shared via app.extensions
     _sessions: dict[str, LegalAidOrchestrator] = {}
@@ -113,153 +114,6 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     @app.route("/api/health")
     def health():
         return jsonify({"status": "ok", "active_sessions": active_session_count()})
-
-    # ─────────────────────────────────────────────────────────────────
-    # DOCUMENTS
-    # ─────────────────────────────────────────────────────────────────
-
-    @app.route("/api/documents", methods=["GET"])
-    @login_required
-    def list_documents():
-        uid      = g.current_user.id
-        case_id  = request.args.get("case_id")
-        category = request.args.get("category")
-        query    = Document.query.filter_by(user_id=uid)
-        if case_id:
-            query = query.filter_by(case_id=case_id)
-        if category:
-            query = query.filter_by(doc_category=category)
-        docs = query.order_by(Document.created_at.desc()).all()
-        return jsonify({"documents": [d.to_dict() for d in docs]})
-
-
-    @app.route("/api/documents/upload", methods=["POST"])
-    @login_required
-    def upload_document():
-        if "file" not in request.files:
-            return jsonify({"error": "No file provided"}), 400
-
-        file    = request.files["file"]
-        case_id = (request.form.get("case_id") or "").strip() or None
-        category = (request.form.get("category") or "general").strip().lower()
-
-        if category not in config.DOC_CATEGORIES:
-            category = "general"
-
-        if case_id:
-            owned_case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first()
-            if not owned_case:
-                return jsonify({"error": "Referenced case not found"}), 404
-
-        if not file.filename:
-            return jsonify({"error": "Empty filename"}), 400
-
-        ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-        if ext not in config.ALLOWED_EXTENSIONS:
-            return jsonify({"error": f"File type .{ext} not allowed"}), 400
-
-        safe_name = f"{uuid.uuid4()}.{ext}"
-        save_path = os.path.join(config.UPLOAD_FOLDER, safe_name)
-        file.save(save_path)
-
-        file_size = os.path.getsize(save_path)
-
-        # Extract text
-        from agents.document_parser_agent import extract_text
-        extracted = extract_text(save_path, ext)
-
-        doc = Document(
-            user_id       = g.current_user.id,
-            case_id       = case_id or None,
-            filename      = safe_name,
-            original_name = file.filename,
-            file_type     = ext,
-            file_size     = file_size,
-            doc_category  = category,
-            extracted_text= extracted,
-        )
-        db.session.add(doc)
-        db.session.commit()
-
-        return jsonify({"document": doc.to_dict()}), 201
-
-
-    @app.route("/api/documents/<doc_id>", methods=["GET"])
-    @login_required
-    def get_document(doc_id):
-        doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
-        return jsonify({"document": doc.to_dict(include_text=True)})
-
-
-    @app.route("/api/documents/<doc_id>/analyse", methods=["POST"])
-    @login_required
-    def analyse_document(doc_id):
-        doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
-        if not doc.extracted_text:
-            return jsonify({"error": "No extracted text available for analysis"}), 400
-
-        from agents.document_parser_agent import analyse_document as _analyse
-        result = _analyse(doc.extracted_text, doc.doc_category)
-        doc.analysis = json.dumps(result)
-        db.session.commit()
-        return jsonify({"analysis": result})
-
-
-    @app.route("/api/documents/<doc_id>/contract-review", methods=["POST"])
-    @login_required
-    def contract_review(doc_id):
-        doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
-        if not doc.extracted_text:
-            return jsonify({"error": "No text to review"}), 400
-
-        data       = _get_json_body()
-        party_role = data.get("party_role", "employee")
-        jurisdiction = data.get("jurisdiction", "unspecified")
-
-        from agents.contract_review_agent import run as contract_run
-        result = contract_run(doc.extracted_text, party_role, jurisdiction)
-
-        # Merge into document analysis
-        existing = json.loads(doc.analysis) if doc.analysis else {}
-        existing["contract_review"] = result
-        doc.analysis = json.dumps(existing)
-        db.session.commit()
-        return jsonify({"contract_review": result})
-
-
-    @app.route("/api/documents/<doc_id>/compliance", methods=["POST"])
-    @login_required
-    def compliance_check(doc_id):
-        doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
-        data         = _get_json_body()
-        jurisdiction = data.get("jurisdiction", "unspecified")
-        domain       = data.get("domain", doc.doc_category)
-        scenario     = data.get("scenario", "Document compliance review")
-
-        from agents.compliance_agent import run as compliance_run
-        result = compliance_run(scenario, jurisdiction, domain, doc.extracted_text or "")
-
-        existing = json.loads(doc.analysis) if doc.analysis else {}
-        existing["compliance"] = result
-        doc.analysis = json.dumps(existing)
-        db.session.commit()
-        return jsonify({"compliance": result})
-
-
-    @app.route("/api/documents/<doc_id>", methods=["DELETE"])
-    @login_required
-    def delete_document(doc_id):
-        doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
-        try:
-            path = os.path.join(config.UPLOAD_FOLDER, doc.filename)
-            if os.path.exists(path):
-                os.remove(path)
-        except Exception:
-            pass
-        db.session.delete(doc)
-        db.session.commit()
-        return jsonify({"deleted": doc_id})
-
 
     # ─────────────────────────────────────────────────────────────────
     # REPORTS
