@@ -1,12 +1,13 @@
 """Case management and consultation chat Blueprint (/api/cases/*)."""
 
+import json
 import logging
 from datetime import datetime, timezone
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 
 import config
 from auth import login_required
-from models import Case, db
+from models import Case, CaseNote, db
 from orchestrator import LegalAidOrchestrator
 from routes.helpers import (
     get_json_body,
@@ -16,7 +17,7 @@ from routes.helpers import (
     set_session_orch,
 )
 from services.agent_pipeline import process_case_message
-from utils.validators import require_non_empty_str, validate_choice
+from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 from watsonx_client import WatsonXError
 
 logger = logging.getLogger(__name__)
@@ -169,3 +170,130 @@ def case_chat(case_id):
     except Exception as exc:
         logger.exception("Unexpected error during case_chat %s: %s", case_id, exc)
         return jsonify({"error": "Internal server error"}), 500
+
+
+@cases_bp.route("/<case_id>/notes", methods=["GET"])
+@login_required
+def list_case_notes(case_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    notes = CaseNote.query.filter_by(case_id=case.id).order_by(CaseNote.created_at.desc()).all()
+    return jsonify({"notes": [n.to_dict() for n in notes]})
+
+
+@cases_bp.route("/<case_id>/notes", methods=["POST"])
+@login_required
+def add_case_note(case_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    data = get_json_body()
+    content = require_non_empty_str(data, "content", max_len=5000)
+    is_internal = validate_bool(data["is_internal"], "is_internal") if "is_internal" in data else False
+
+    note = CaseNote(
+        case_id=case.id,
+        user_id=g.current_user.id,
+        author_role=g.current_user.role,
+        content=content,
+        is_internal=is_internal,
+    )
+    db.session.add(note)
+    db.session.commit()
+    return jsonify({"note": note.to_dict()}), 201
+
+
+@cases_bp.route("/<case_id>/notes/<note_id>", methods=["PATCH"])
+@login_required
+def update_case_note(case_id, note_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    note = CaseNote.query.filter_by(id=note_id, case_id=case.id).first_or_404()
+    data = get_json_body()
+    if "content" in data:
+        note.content = require_non_empty_str(data, "content", max_len=5000, message="content cannot be empty")
+    if "is_internal" in data:
+        note.is_internal = validate_bool(data["is_internal"], "is_internal")
+    db.session.commit()
+    return jsonify({"note": note.to_dict()})
+
+
+@cases_bp.route("/<case_id>/notes/<note_id>", methods=["DELETE"])
+@login_required
+def delete_case_note(case_id, note_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    note = CaseNote.query.filter_by(id=note_id, case_id=case.id).first_or_404()
+    db.session.delete(note)
+    db.session.commit()
+    return jsonify({"deleted": note_id})
+
+
+def _case_to_markdown(case: Case, docs: list[dict], notes: list[dict]) -> str:
+    lines = [
+        f"# Case Export: {case.title}",
+        "",
+        f"- **Case ID:** `{case.id}`",
+        f"- **Domain:** {case.case_type}",
+        f"- **Status:** {case.status}",
+        f"- **Urgency:** {case.urgency}",
+        f"- **Jurisdiction:** {', '.join(x for x in (case.state, case.country) if x) or 'N/A'}",
+        f"- **Stage:** {case.stage}",
+        "",
+        "## Description",
+        case.description or "_No description provided._",
+        "",
+        "## Legal Research",
+        case.research or "_Not generated yet._",
+        "",
+        "## Legal Advice",
+        case.advice or "_Not generated yet._",
+        "",
+        "## Draft Document",
+        case.document or "_No draft generated._",
+        "",
+        "## Attached Documents",
+    ]
+    if docs:
+        lines.extend(f"- {d['original_name']} ({d['doc_category']}, {d['file_type']})" for d in docs)
+    else:
+        lines.append("_None_")
+    lines.extend(["", "## Case Notes"])
+    if notes:
+        lines.extend(f"- [{n.get('author_role', 'user')}] {n['content']}" for n in notes)
+    else:
+        lines.append("_None_")
+    return "\n".join(lines) + "\n"
+
+
+@cases_bp.route("/<case_id>/export", methods=["GET"])
+@login_required
+def export_case(case_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    fmt = (request.args.get("format") or "json").strip().lower()
+    if fmt not in ("json", "md"):
+        raise ValidationError(
+            "Unsupported export format. Allowed: json, md",
+            code="INVALID_EXPORT_FORMAT",
+            field="format",
+        )
+
+    docs = [d.to_dict() for d in case.documents.all()]
+    reports = [r.to_dict() for r in case.reports.all()]
+    notes = [n.to_dict() for n in CaseNote.query.filter_by(case_id=case.id).order_by(CaseNote.created_at.asc()).all()]
+
+    if fmt == "md":
+        md_body = _case_to_markdown(case, docs, notes)
+        return Response(
+            md_body,
+            mimetype="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="case_{case.id[:8]}.md"'},
+        )
+
+    payload = {
+        "case": case.to_dict(brief=False),
+        "documents": docs,
+        "reports": reports,
+        "notes": notes,
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+    }
+    return Response(
+        json.dumps(payload, indent=2),
+        mimetype="application/json",
+        headers={"Content-Disposition": f'attachment; filename="case_{case.id[:8]}.json"'},
+    )
