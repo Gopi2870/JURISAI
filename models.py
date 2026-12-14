@@ -94,6 +94,7 @@ class Case(db.Model):
     document     = db.Column(db.Text, nullable=True)
     compliance   = db.Column(db.Text, nullable=True)    # JSON string
     chat_history = db.Column(db.Text, nullable=True)    # JSON string
+    agent_trace  = db.Column(db.Text, nullable=True)    # JSON list of multi-agent reasoning steps
     stage        = db.Column(db.String(30), default="consultation_form")
     created_at   = db.Column(db.DateTime, default=_now)
     updated_at   = db.Column(db.DateTime, default=_now)
@@ -128,6 +129,7 @@ class Case(db.Model):
             d["document"]     = self.document
             d["compliance"]   = json.loads(self.compliance) if self.compliance else None
             d["chat_history"] = json.loads(self.chat_history) if self.chat_history else []
+            d["agent_trace"]  = json.loads(self.agent_trace) if self.agent_trace else []
         return d
 
 
