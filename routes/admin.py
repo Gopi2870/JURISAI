@@ -4,8 +4,9 @@ from flask import Blueprint, g, jsonify, request
 
 import config
 from auth import login_required, role_required
-from models import Case, Document, KnowledgeDoc, Report, User, db
+from models import AuditLog, Case, Document, KnowledgeDoc, Report, User, db
 from routes.helpers import active_session_count, get_json_body, paginate_and_sort
+from services.audit_service import record_audit_event
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -69,6 +70,13 @@ def admin_update_user(user_id):
         user.is_verified = validate_bool(data["is_verified"], "is_verified")
 
     db.session.commit()
+    record_audit_event(
+        "admin.user_updated",
+        user_id=g.current_user.id,
+        resource_type="user",
+        resource_id=user.id,
+        details={"updated_fields": sorted(data.keys())},
+    )
     return jsonify({"user": user.to_dict()})
 
 
@@ -152,4 +160,36 @@ def admin_delete_knowledge(doc_id):
         return jsonify({"error": "Knowledge document not found"}), 404
     db.session.delete(doc)
     db.session.commit()
+    record_audit_event("admin.knowledge_deleted", user_id=g.current_user.id, resource_type="knowledge", resource_id=doc_id)
     return jsonify({"deleted": doc_id})
+
+
+@admin_bp.route("/audit-logs", methods=["GET"])
+@login_required
+@role_required("admin")
+def admin_list_audit_logs():
+    query = AuditLog.query
+    action = (request.args.get("action") or "").strip()
+    user_id = (request.args.get("user_id") or "").strip()
+    resource_type = (request.args.get("resource_type") or "").strip()
+
+    if action:
+        query = query.filter_by(action=action)
+    if user_id:
+        query = query.filter_by(user_id=user_id)
+    if resource_type:
+        query = query.filter_by(resource_type=resource_type)
+
+    logs, meta = paginate_and_sort(
+        query,
+        sort_columns={"created_at": AuditLog.created_at, "action": AuditLog.action},
+        default_sort="created_at",
+    )
+    return jsonify({
+        "logs": [entry.to_dict() for entry in logs],
+        "pagination": meta,
+        "total": meta["total"],
+        "page": meta["page"],
+        "per_page": meta["per_page"],
+        "pages": meta["pages"],
+    })
