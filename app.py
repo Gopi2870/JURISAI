@@ -17,6 +17,7 @@ import os
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from flask_migrate import Migrate
 from werkzeug.exceptions import HTTPException
 
 import config
@@ -63,6 +64,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     reports_dir = app.config.get("REPORTS_FOLDER", config.REPORTS_FOLDER)
 
     db.init_app(app)
+    Migrate(app, db)
 
     os.makedirs(upload_dir, exist_ok=True)
     os.makedirs(reports_dir, exist_ok=True)
