@@ -38,10 +38,16 @@ window.addEventListener('DOMContentLoaded', () => {
   bindEnter('li-pass', doLogin);
   bindEnter('su-pass', doSignup);
   bindEnter('fp-email', doForgotPassword);
-  // Mobile menu toggle
-  if (window.innerWidth <= 700) {
-    document.getElementById('menu-toggle').style.display = 'flex';
-  }
+  // Global Escape handler for modals, dropdowns, and mobile drawer
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape') {
+      if (typeof closeDocModal === 'function') closeDocModal();
+      const np = document.getElementById('notif-panel');
+      if (np) np.style.display = 'none';
+      _notifOpen = false;
+      document.body.classList.remove('sidebar-open');
+    }
+  });
 });
 
 function showApp() {
