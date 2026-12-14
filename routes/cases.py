@@ -18,6 +18,7 @@ from routes.helpers import (
 )
 from services.agent_pipeline import get_or_restore_orchestrator, process_case_message
 from services.case_workflow import next_stage_for, validate_stage_transition
+from services.doc_exporter import export_draft_bytes
 from services.safety_guard import sanitize_prompt_text
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 from watsonx_client import WatsonXError
@@ -432,3 +433,20 @@ def delete_case_deadline(case_id, deadline_id):
     db.session.delete(dl)
     db.session.commit()
     return jsonify({"deleted": deadline_id})
+
+
+@cases_bp.route("/<case_id>/draft/export", methods=["GET"])
+@login_required
+def export_case_draft(case_id):
+    """Export the case's drafted legal document in docx, pdf, or txt format."""
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    if not case.document or not case.document.strip():
+        return jsonify({"error": "No drafted document available for this case", "code": "NO_DRAFT_DOCUMENT"}), 400
+
+    fmt = (request.args.get("format") or "txt").strip().lower()
+    content_bytes, mimetype, ext = export_draft_bytes(case.document, case.title, fmt)
+    return Response(
+        content_bytes,
+        mimetype=mimetype,
+        headers={"Content-Disposition": f'attachment; filename="draft_{case.id[:8]}.{ext}"'},
+    )
