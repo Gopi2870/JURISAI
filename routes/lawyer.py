@@ -8,6 +8,7 @@ from auth import login_required, role_required
 from models import Case, CaseNote, db
 from routes.helpers import get_json_body, notify_user, paginate_and_sort
 from services.audit_service import record_audit_event
+from services.query_optimizer import batch_case_resource_counts
 from utils.validators import require_non_empty_str, validate_bool, validate_choice
 
 lawyer_bp = Blueprint("lawyer", __name__, url_prefix="/api/lawyer")
@@ -40,8 +41,15 @@ def lawyer_list_cases():
         },
         default_sort="updated_at",
     )
+    counts_map = batch_case_resource_counts([c.id for c in cases])
+    serialized = []
+    for c in cases:
+        item = c.to_dict()
+        item.update(counts_map.get(c.id, {"document_count": 0, "report_count": 0, "note_count": 0}))
+        serialized.append(item)
+
     return jsonify({
-        "cases": [c.to_dict() for c in cases],
+        "cases": serialized,
         "pagination": meta,
         "total": meta["total"],
         "page": meta["page"],
