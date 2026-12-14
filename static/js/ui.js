@@ -1,10 +1,18 @@
 // ═══════════════════════════════════════════════════════
 // UI HELPERS
 // ═══════════════════════════════════════════════════════
+function _cleanAssistantDisplay(text) {
+  return (text || '').replace(/```json[\s\S]*?```/gi, '').trim() || text || '';
+}
+
 function appendMsg(container, cls, text) {
   const d = document.createElement('div');
   d.className = 'msg ' + cls;
-  d.textContent = text;
+  if (cls === 'assistant') {
+    d.innerHTML = mdToHtml(_cleanAssistantDisplay(text));
+  } else {
+    d.textContent = text;
+  }
   container.appendChild(d);
   container.scrollTop = container.scrollHeight;
   return d;
