@@ -120,7 +120,32 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             return jsonify({"error": "Internal server error", "code": "INTERNAL_ERROR"}), 500
         return "Internal server error", 500
 
+    @app.after_request
+    def add_api_version_header(response):
+        if request.path.startswith("/api/"):
+            response.headers.setdefault("X-API-Version", request.environ.get("jurisai.api_version", "v1"))
+        return response
+
+    app.wsgi_app = _ApiVersionPrefixMiddleware(app.wsgi_app)
+
     return app
+
+
+class _ApiVersionPrefixMiddleware:
+    """Rewrite /api/v1/* requests to /api/* for backward-compatible API versioning."""
+
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        path = environ.get("PATH_INFO", "")
+        if path.startswith("/api/v1/"):
+            environ["PATH_INFO"] = "/api/" + path[len("/api/v1/"):]
+            environ["jurisai.api_version"] = "v1"
+        elif path == "/api/v1":
+            environ["PATH_INFO"] = "/api"
+            environ["jurisai.api_version"] = "v1"
+        return self.wsgi_app(environ, start_response)
 
 
 def _configure_sqlite_pragmas(app):
