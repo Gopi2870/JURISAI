@@ -57,35 +57,19 @@ def list_documents():
     })
 
 
-@documents_bp.route("/upload", methods=["POST"])
-@login_required
-def upload_document():
-    if "file" not in request.files:
-        return jsonify({"error": "No file provided"}), 400
-
-    file = request.files["file"]
-    case_id = (request.form.get("case_id") or "").strip() or None
-    category = (request.form.get("category") or "general").strip().lower()
-
-    if category not in config.DOC_CATEGORIES:
-        category = "general"
-
-    if case_id:
-        owned_case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first()
-        if not owned_case:
-            return jsonify({"error": "Referenced case not found"}), 404
-
-    if not file.filename:
-        return jsonify({"error": "Empty filename"}), 400
+def _ingest_single_upload(file, user_id: str, case_id: str | None, category: str) -> tuple[dict | None, str | None, str | None]:
+    """Validate, extract text, and stage a Document ORM instance without committing."""
+    if not file or not file.filename:
+        return None, "Empty filename", "EMPTY_FILENAME"
 
     ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
     if ext not in config.ALLOWED_EXTENSIONS:
-        return jsonify({"error": f"File type .{ext} not allowed"}), 400
+        return None, f"File type .{ext} not allowed", "DISALLOWED_EXTENSION"
 
     try:
         validate_uploaded_file_content(file, ext)
     except StorageError as exc:
-        return jsonify({"error": str(exc), "code": "INVALID_FILE_CONTENT"}), 400
+        return None, str(exc), "INVALID_FILE_CONTENT"
 
     upload_dir = _upload_folder()
     safe_orig_name = sanitize_original_filename(file.filename, fallback_ext=ext)
@@ -94,9 +78,8 @@ def upload_document():
     from agents.document_parser_agent import extract_text
 
     extracted = extract_text(save_path, ext)
-
     doc = Document(
-        user_id=g.current_user.id,
+        user_id=user_id,
         case_id=case_id or None,
         filename=safe_name,
         original_name=safe_orig_name,
@@ -106,9 +89,69 @@ def upload_document():
         extracted_text=extracted,
     )
     db.session.add(doc)
-    db.session.commit()
+    db.session.flush()
+    return doc.to_dict(), None, None
 
-    return jsonify({"document": doc.to_dict()}), 201
+
+@documents_bp.route("/upload", methods=["POST"])
+@login_required
+def upload_document():
+    if "file" not in request.files:
+        return jsonify({"error": "No file provided"}), 400
+
+    file = request.files["file"]
+    case_id = (request.form.get("case_id") or "").strip() or None
+    category = (request.form.get("category") or "general").strip().lower()
+    if category not in config.DOC_CATEGORIES:
+        category = "general"
+
+    if case_id:
+        owned_case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first()
+        if not owned_case:
+            return jsonify({"error": "Referenced case not found"}), 404
+
+    doc_dict, err_msg, err_code = _ingest_single_upload(file, g.current_user.id, case_id, category)
+    if err_msg:
+        return jsonify({"error": err_msg, "code": err_code or "UPLOAD_ERROR"}), 400
+
+    db.session.commit()
+    return jsonify({"document": doc_dict}), 201
+
+
+@documents_bp.route("/batch-upload", methods=["POST"])
+@login_required
+def batch_upload_documents():
+    """Upload up to 10 documents in one multipart request, reporting per-file results."""
+    files = request.files.getlist("files") or request.files.getlist("file")
+    if not files:
+        return jsonify({"error": "No files provided", "code": "MISSING_FILE"}), 400
+    if len(files) > 10:
+        return jsonify({"error": "Maximum 10 files per batch upload", "code": "TOO_MANY_FILES"}), 400
+
+    case_id = (request.form.get("case_id") or "").strip() or None
+    category = (request.form.get("category") or "general").strip().lower()
+    if category not in config.DOC_CATEGORIES:
+        category = "general"
+
+    if case_id:
+        owned_case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first()
+        if not owned_case:
+            return jsonify({"error": "Referenced case not found", "code": "CASE_NOT_FOUND"}), 404
+
+    uploaded: list[dict] = []
+    errors: list[dict] = []
+    for f in files:
+        doc_dict, err_msg, err_code = _ingest_single_upload(f, g.current_user.id, case_id, category)
+        if err_msg:
+            errors.append({"filename": getattr(f, "filename", ""), "error": err_msg, "code": err_code})
+        else:
+            uploaded.append(doc_dict)
+
+    if uploaded:
+        db.session.commit()
+
+    status = 201 if uploaded else 400
+    return jsonify({"documents": uploaded, "errors": errors, "uploaded_count": len(uploaded)}), status
 
 
 @documents_bp.route("/<doc_id>", methods=["GET"])

@@ -17,6 +17,7 @@ from routes.helpers import (
     set_session_orch,
 )
 from services.agent_pipeline import get_or_restore_orchestrator, process_case_message
+from services.binder_service import build_case_binder_zip
 from services.case_workflow import next_stage_for, validate_stage_transition
 from services.doc_exporter import export_draft_bytes
 from services.safety_guard import sanitize_prompt_text
@@ -449,4 +450,21 @@ def export_case_draft(case_id):
         content_bytes,
         mimetype=mimetype,
         headers={"Content-Disposition": f'attachment; filename="draft_{case.id[:8]}.{ext}"'},
+    )
+
+
+@cases_bp.route("/<case_id>/binder", methods=["GET"])
+@login_required
+def export_case_binder(case_id):
+    """Download a ZIP evidence binder containing case summary, data, draft, and attachments."""
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    docs = [d.to_dict() for d in case.documents.all()]
+    notes = [n.to_dict() for n in CaseNote.query.filter_by(case_id=case.id).order_by(CaseNote.created_at.asc()).all()]
+    md_summary = _case_to_markdown(case, docs, notes)
+    upload_dir = current_app.config.get("UPLOAD_FOLDER", config.UPLOAD_FOLDER)
+    zip_bytes = build_case_binder_zip(case, upload_dir, md_summary)
+    return Response(
+        zip_bytes,
+        mimetype="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="case_binder_{case.id[:8]}.zip"'},
     )
