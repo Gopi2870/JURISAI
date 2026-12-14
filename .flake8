@@ -1,0 +1,14 @@
+[flake8]
+max-line-length = 120
+exclude =
+    .git,
+    __pycache__,
+    instance,
+    uploads,
+    reports,
+    .venv,
+    venv,
+    build,
+    dist
+# Gradually tighten in Phase 1 PR #10; enforce syntax & critical errors immediately
+select = E9,F63,F7,F82
