@@ -3,9 +3,8 @@ Contract Review Agent — detects risky clauses, explains risks,
 assigns severity, and provides recommendations for each clause.
 """
 
-import json
-import re
 import watsonx_client
+from agents.utils import extract_json_block
 
 SYSTEM_PROMPT = """You are a senior contract lawyer specialising in commercial,
 employment, technology, and consumer contracts.
@@ -70,9 +69,8 @@ def run(contract_text: str, party_role: str = "employee", jurisdiction: str = "u
             temperature=0.1,
         )
 
-        match = re.search(r"```json\s*(\{.*?\})\s*```", reply, re.DOTALL)
-        if match:
-            result = json.loads(match.group(1))
+        result = extract_json_block(reply)
+        if result is not None:
             result["disclaimer"] = (
                 "⚠️ This contract review is for informational purposes only and does not "
                 "constitute legal advice. Have a qualified lawyer review before signing."

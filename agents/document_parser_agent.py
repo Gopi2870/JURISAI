@@ -3,10 +3,10 @@ Document Parser Agent — extracts text from uploaded files (PDF, DOCX, TXT, ima
 and identifies the document category and key metadata.
 """
 
-import json
 import logging
 import os
-import re
+
+from agents.utils import extract_json_block
 
 logger = logging.getLogger(__name__)
 
@@ -170,9 +170,8 @@ Be precise and objective. Focus on legally significant clauses."""
             temperature=0.1,
         )
 
-        match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", reply, re.DOTALL | re.IGNORECASE)
-        if match:
-            result = json.loads(match.group(1))
+        result = extract_json_block(reply)
+        if result is not None:
             return _normalize_risk_result(result)
     except Exception as exc:
         logger.warning("Document analysis failed: %s", exc)
