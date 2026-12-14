@@ -1,6 +1,5 @@
 """Case management and consultation chat Blueprint (/api/cases/*)."""
 
-import json
 import logging
 from datetime import datetime, timezone
 from flask import Blueprint, current_app, g, jsonify, request
@@ -11,11 +10,11 @@ from models import Case, db
 from orchestrator import LegalAidOrchestrator
 from routes.helpers import (
     get_json_body,
-    get_session_orch,
     notify_user,
     pop_session_orch,
     set_session_orch,
 )
+from services.agent_pipeline import process_case_message
 from watsonx_client import WatsonXError
 
 logger = logging.getLogger(__name__)
@@ -153,75 +152,14 @@ def case_chat(case_id):
     if not message:
         return jsonify({"error": "message required"}), 400
 
-    orch = get_session_orch(case_id)
-    if orch is None:
-        orch = LegalAidOrchestrator.from_dict(
-            {
-                "case_type": case.case_type,
-                "country": case.country or "",
-                "state": case.state or "",
-                "language": case.language or "English",
-                "urgency": case.urgency or "medium",
-                "description": case.description or "",
-                "history": json.loads(case.chat_history) if case.chat_history else [],
-                "intake": json.loads(case.intake_data) if case.intake_data else None,
-                "research": case.research or "",
-                "advice": case.advice or "",
-                "document": case.document or "",
-                "compliance": json.loads(case.compliance) if case.compliance else None,
-                "stage": case.stage or "intake",
-            },
+    try:
+        response_payload = process_case_message(
+            case=case,
+            user_id=g.current_user.id,
+            message=message,
             app=current_app._get_current_object(),
         )
-        set_session_orch(case_id, orch)
-
-    try:
-        result = orch.send(message)
-
-        if result.get("trigger_analysis"):
-            analysis = orch.run_analysis()
-            reply = result["reply"] + "\n\n---\n\n" + analysis["reply"]
-            stage = analysis["stage"]
-            complete = analysis["complete"]
-            outputs = analysis.get("outputs")
-        else:
-            reply = result["reply"]
-            stage = result["stage"]
-            complete = result["complete"]
-            outputs = result.get("outputs")
-
-        case.stage = orch.stage
-        case.chat_history = json.dumps(orch.history)
-        if orch.intake:
-            case.intake_data = json.dumps(orch.intake)
-        if orch.research:
-            case.research = orch.research
-        if orch.advice:
-            case.advice = orch.advice
-        if orch.document:
-            case.document = orch.document
-        if orch.compliance is not None:
-            case.compliance = json.dumps(orch.compliance)
-        if complete:
-            case.status = "complete"
-            notify_user(
-                g.current_user.id,
-                "Consultation complete ✅",
-                f"Your legal analysis for '{case.title}' is ready.",
-                "success",
-                f"/cases/{case_id}",
-            )
-        case.updated_at = datetime.now(timezone.utc)
-        db.session.add(case)
-        db.session.commit()
-
-        return jsonify({
-            "case_id": case_id,
-            "stage": stage,
-            "reply": reply,
-            "complete": complete,
-            "outputs": outputs,
-        })
+        return jsonify(response_payload)
 
     except WatsonXError as exc:
         logger.warning("WatsonX error during case_chat %s: %s", case_id, exc)
