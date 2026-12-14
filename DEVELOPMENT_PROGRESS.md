@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 7
-- **PRs Merged:** 7
+- **PRs Created:** 8
+- **PRs Merged:** 8
 - **Current Phase:** Phase 1 — Bug fixes and code quality (PR 1–10)
 
 ## PR Log
@@ -19,3 +19,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 5 | 1 | Fix openCase restoration, XSS escaping, and duplicate HTML attributes | `fix/pr-005-frontend-open-case-and-xss` | `dcdb5a2` | https://github.com/Gopi2870/JURISAI/pull/5 | 21 passed | Pass | Merged | +81/-13 |
 | 6 | 1 | Harden WatsonX client with validation, token refresh, and exponential backoff | `fix/pr-006-watsonx-client-resilience` | `e003d2d` | https://github.com/Gopi2870/JURISAI/pull/6 | 27 passed | Pass | Merged | +227/-32 |
 | 7 | 1 | Persist Case compliance results and add orchestrator from_dict() | `fix/pr-007-orchestrator-compliance-persistence` | `39293de` | https://github.com/Gopi2870/JURISAI/pull/7 | 29 passed | Pass | Merged | +148/-29 |
+| 8 | 1 | Improve document parser DOCX table extraction and risk normalization | `fix/pr-008-document-parser-and-risk-validation` | `c757aaf` | https://github.com/Gopi2870/JURISAI/pull/8 | 33 passed | Pass | Merged | +125/-19 |
