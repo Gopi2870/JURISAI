@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 6
-- **PRs Merged:** 6
+- **PRs Created:** 7
+- **PRs Merged:** 7
 - **Current Phase:** Phase 1 — Bug fixes and code quality (PR 1–10)
 
 ## PR Log
@@ -18,3 +18,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 4 | 1 | Fix ReportLab XML escaping and authenticated PDF report downloads | `fix/pr-004-pdf-xml-escaping-and-download-auth` | `a72ac89` | https://github.com/Gopi2870/JURISAI/pull/4 | 17 passed | Pass | Merged | +117/-14 |
 | 5 | 1 | Fix openCase restoration, XSS escaping, and duplicate HTML attributes | `fix/pr-005-frontend-open-case-and-xss` | `dcdb5a2` | https://github.com/Gopi2870/JURISAI/pull/5 | 21 passed | Pass | Merged | +81/-13 |
 | 6 | 1 | Harden WatsonX client with validation, token refresh, and exponential backoff | `fix/pr-006-watsonx-client-resilience` | `e003d2d` | https://github.com/Gopi2870/JURISAI/pull/6 | 27 passed | Pass | Merged | +227/-32 |
+| 7 | 1 | Persist Case compliance results and add orchestrator from_dict() | `fix/pr-007-orchestrator-compliance-persistence` | `39293de` | https://github.com/Gopi2870/JURISAI/pull/7 | 29 passed | Pass | Merged | +148/-29 |

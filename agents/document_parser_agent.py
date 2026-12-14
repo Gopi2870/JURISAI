@@ -3,8 +3,12 @@ Document Parser Agent — extracts text from uploaded files (PDF, DOCX, TXT, ima
 and identifies the document category and key metadata.
 """
 
+import json
+import logging
 import os
-import io
+import re
+
+logger = logging.getLogger(__name__)
 
 
 def extract_text(file_path: str, file_ext: str) -> str:
@@ -12,9 +16,12 @@ def extract_text(file_path: str, file_ext: str) -> str:
     Extract plain text from a file based on its extension.
 
     Returns:
-        Extracted text string (may be empty if extraction fails).
+        Extracted text string (or descriptive fallback if extraction fails).
     """
-    ext = file_ext.lower().lstrip(".")
+    if not file_path or not os.path.exists(file_path):
+        return "[File not found]"
+
+    ext = (file_ext or "").lower().lstrip(".")
 
     try:
         if ext == "txt":
@@ -27,31 +34,78 @@ def extract_text(file_path: str, file_ext: str) -> str:
                 with open(file_path, "rb") as f:
                     reader = PyPDF2.PdfReader(f)
                     pages = [p.extract_text() or "" for p in reader.pages]
-                    return "\n".join(pages)
-            except Exception:
+                    return "\n".join(pages).strip()
+            except Exception as exc:
+                logger.warning("PDF extraction failed for %s: %s", file_path, exc)
                 return "[PDF text extraction failed]"
 
         if ext in ("docx", "doc"):
             try:
                 from docx import Document
                 doc = Document(file_path)
-                return "\n".join(p.text for p in doc.paragraphs)
-            except Exception:
+                parts = [p.text for p in doc.paragraphs if p.text.strip()]
+                for table in doc.tables:
+                    for row in table.rows:
+                        cells = [c.text.strip() for c in row.cells if c.text.strip()]
+                        if cells:
+                            parts.append(" | ".join(cells))
+                return "\n".join(parts)
+            except Exception as exc:
+                logger.warning("DOCX extraction failed for %s: %s", file_path, exc)
                 return "[DOCX text extraction failed]"
 
         if ext in ("png", "jpg", "jpeg", "gif", "webp"):
             # Basic metadata only — OCR would require tesseract
             try:
                 from PIL import Image
-                img = Image.open(file_path)
-                return f"[Image file: {img.format}, {img.width}x{img.height}px, mode={img.mode}]"
-            except Exception:
+                with Image.open(file_path) as img:
+                    return f"[Image file: {img.format}, {img.width}x{img.height}px, mode={img.mode}]"
+            except Exception as exc:
+                logger.warning("Image metadata extraction failed for %s: %s", file_path, exc)
                 return "[Image metadata extraction failed]"
 
     except Exception as exc:
+        logger.warning("Unexpected extraction error for %s: %s", file_path, exc)
         return f"[Extraction error: {exc}]"
 
     return "[Unsupported file type]"
+
+
+def _normalize_risk_result(raw: dict) -> dict:
+    """Normalize numeric risk score (0-100), tier label, clauses, and flags."""
+    try:
+        numeric = int(float(raw.get("risk_score_numeric", 50)))
+    except (TypeError, ValueError):
+        numeric = 50
+    numeric = max(0, min(100, numeric))
+
+    tier = str(raw.get("risk_score", "")).strip().lower()
+    if tier not in ("low", "medium", "high"):
+        if numeric <= 30:
+            tier = "low"
+        elif numeric <= 65:
+            tier = "medium"
+        else:
+            tier = "high"
+
+    clauses = raw.get("clauses")
+    if not isinstance(clauses, list):
+        clauses = []
+    clauses = [c for c in clauses if isinstance(c, dict)]
+
+    flags = raw.get("flags")
+    if not isinstance(flags, list):
+        flags = []
+    flags = [str(f) for f in flags]
+
+    return {
+        "clauses": clauses,
+        "risk_score": tier,
+        "risk_score_numeric": numeric,
+        "summary": str(raw.get("summary") or "No summary provided."),
+        "flags": flags,
+        "disclaimer": _disclaimer(),
+    }
 
 
 def analyse_document(extracted_text: str, doc_category: str) -> dict:
@@ -68,7 +122,6 @@ def analyse_document(extracted_text: str, doc_category: str) -> dict:
           "disclaimer": str,
         }
     """
-    import json, re
     import watsonx_client
 
     if not extracted_text or len(extracted_text.strip()) < 50:
@@ -95,7 +148,8 @@ Analyse the provided document text and:
 OUTPUT a JSON block wrapped in ```json ... ``` with this EXACT structure:
 {{
   "clauses": [
-    {{"name": "clause name", "text": "brief excerpt or description", "risk_level": "low|medium|high", "explanation": "why this risk level"}}
+    {{"name": "clause name", "text": "brief excerpt or description",
+      "risk_level": "low|medium|high", "explanation": "why this risk level"}}
   ],
   "risk_score": "low|medium|high",
   "risk_score_numeric": <integer 0-100>,
@@ -116,13 +170,12 @@ Be precise and objective. Focus on legally significant clauses."""
             temperature=0.1,
         )
 
-        match = re.search(r"```json\s*(\{.*?\})\s*```", reply, re.DOTALL)
+        match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", reply, re.DOTALL | re.IGNORECASE)
         if match:
             result = json.loads(match.group(1))
-            result["disclaimer"] = _disclaimer()
-            return result
-    except Exception:
-        pass
+            return _normalize_risk_result(result)
+    except Exception as exc:
+        logger.warning("Document analysis failed: %s", exc)
 
     return {
         "clauses": [],
