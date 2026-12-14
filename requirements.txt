@@ -11,6 +11,7 @@ itsdangerous>=2.2.0
 
 # Database
 flask-sqlalchemy>=3.1.0
+Flask-Migrate>=4.0.0
 sqlalchemy>=2.0.0
 
 # Document parsing
