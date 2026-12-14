@@ -39,7 +39,12 @@ logger = logging.getLogger(__name__)
 
 def create_app(config_name: str | None = None, config_overrides: dict | None = None):
     """Create and configure the JURISAI Flask application."""
-    app = Flask(__name__, static_folder=".", static_url_path="")
+    app = Flask(
+        __name__,
+        static_folder="static",
+        static_url_path="/static",
+        template_folder="templates",
+    )
     CORS(app, resources={r"/api/*": {"origins": "*"}})
 
     cfg_cls = config.get_config(config_name)
