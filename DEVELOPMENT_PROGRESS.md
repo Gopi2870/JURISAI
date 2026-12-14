@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 37
-- **PRs Merged:** 37
+- **PRs Created:** 38
+- **PRs Merged:** 38
 - **Current Phase:** Phase 4 — Database and API development (PR 31–40)
 
 ## PR Log
@@ -49,3 +49,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 35 | 4 | Add centralized request validators and structured error codes | `api/pr-035-centralized-validators-and-error-codes` | `b3737e8` | https://github.com/Gopi2870/JURISAI/pull/35 | 78 passed | Pass | Merged | +181/-45 |
 | 36 | 4 | Add Case Notes CRUD and JSON/Markdown case export endpoints | `api/pr-036-case-notes-and-export` | `5da0cd5` | https://github.com/Gopi2870/JURISAI/pull/36 | 80 passed | Pass | Merged | +214/-5 |
 | 37 | 4 | Add Knowledge Base search/detail and admin PATCH endpoints | `api/pr-037-knowledge-base-search-and-patch` | `b2579b3` | https://github.com/Gopi2870/JURISAI/pull/37 | 81 passed | Pass | Merged | +151/-2 |
+| 38 | 4 | Add document download and PATCH metadata/case-linking endpoints | `api/pr-038-document-download-and-patch` | `1badd1d` | https://github.com/Gopi2870/JURISAI/pull/38 | 82 passed | Pass | Merged | +118/-4 |

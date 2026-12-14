@@ -30,6 +30,7 @@ from routes.assistant import assistant_bp
 from routes.auth import auth_bp
 from routes.cases import cases_bp
 from routes.dashboard import dashboard_bp
+from routes.docs import docs_bp
 from routes.documents import documents_bp
 from routes.health import health_bp
 from routes.helpers import InvalidJSONError
@@ -86,6 +87,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
 
     for bp in (
         health_bp,
+        docs_bp,
         auth_bp,
         dashboard_bp,
         cases_bp,
