@@ -3,8 +3,10 @@ Report Generator Agent — produces a structured legal aid report
 that can be exported as PDF or JSON.
 """
 
-import json
+import os
+import re
 from datetime import datetime, timezone
+from xml.sax.saxutils import escape as xml_escape
 import watsonx_client
 
 
@@ -78,6 +80,12 @@ def generate_report_content(
     )
 
 
+def _format_pdf_text(text: str) -> str:
+    """Escape XML special characters for ReportLab Paragraph and convert **bold** markup."""
+    safe = xml_escape(text or "")
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", safe)
+
+
 def generate_pdf(
     report_text: str,
     case_title: str,
@@ -96,8 +104,12 @@ def generate_pdf(
         from reportlab.lib.units import cm
         from reportlab.lib import colors
         from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, HRFlowable, Table, TableStyle
+            SimpleDocTemplate, Paragraph, Spacer, HRFlowable
         )
+
+        out_dir = os.path.dirname(os.path.abspath(output_path))
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
 
         doc = SimpleDocTemplate(
             output_path,
@@ -135,8 +147,8 @@ def generate_pdf(
 
         # Cover header
         story.append(Paragraph("⚖️ AI Legal Aid Report", style_h1))
-        story.append(Paragraph(f"<b>Case:</b> {case_title}", style_normal))
-        story.append(Paragraph(f"<b>Client:</b> {client_name}", style_normal))
+        story.append(Paragraph(f"<b>Case:</b> {xml_escape(case_title or '')}", style_normal))
+        story.append(Paragraph(f"<b>Client:</b> {xml_escape(client_name or '')}", style_normal))
         story.append(Paragraph(
             f"<b>Generated:</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} "
             f"| <b>Powered by:</b> IBM WatsonX granite-4-h-small",
@@ -145,21 +157,21 @@ def generate_pdf(
         story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e5e7eb"), spaceAfter=12))
 
         # Body
-        for line in report_text.split("\n"):
+        for line in (report_text or "").split("\n"):
             stripped = line.strip()
             if not stripped:
                 story.append(Spacer(1, 6))
             elif stripped.startswith("## "):
-                story.append(Paragraph(stripped[3:], style_h2))
+                story.append(Paragraph(_format_pdf_text(stripped[3:]), style_h2))
             elif stripped.startswith("# "):
-                story.append(Paragraph(stripped[2:], style_h1))
+                story.append(Paragraph(_format_pdf_text(stripped[2:]), style_h1))
             elif stripped.startswith("- "):
-                story.append(Paragraph(f"&bull; {stripped[2:]}", style_normal))
+                story.append(Paragraph(f"&bull; {_format_pdf_text(stripped[2:])}", style_normal))
             elif stripped.startswith("⚠️"):
-                story.append(Paragraph(stripped, style_disclaimer))
+                story.append(Paragraph(_format_pdf_text(stripped), style_disclaimer))
                 story.append(Spacer(1, 6))
             else:
-                story.append(Paragraph(stripped, style_normal))
+                story.append(Paragraph(_format_pdf_text(stripped), style_normal))
 
         # Footer disclaimer
         story.append(Spacer(1, 16))
