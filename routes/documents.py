@@ -8,6 +8,7 @@ import config
 from auth import login_required
 from models import Case, Document, db
 from routes.helpers import get_json_body, paginate_and_sort
+from services.doc_diff import compare_texts
 from services.storage_service import (
     StorageError,
     delete_stored_file,
@@ -231,3 +232,41 @@ def delete_document(doc_id):
     db.session.delete(doc)
     db.session.commit()
     return jsonify({"deleted": doc_id})
+
+
+@documents_bp.route("/compare", methods=["POST"])
+@login_required
+def compare_documents():
+    """Compare two owned documents (doc_a_id/doc_b_id) or raw text payloads."""
+    data = get_json_body()
+    doc_a_id = (data.get("doc_a_id") or "").strip() if isinstance(data.get("doc_a_id"), str) else ""
+    doc_b_id = (data.get("doc_b_id") or "").strip() if isinstance(data.get("doc_b_id"), str) else ""
+
+    if doc_a_id and doc_b_id:
+        doc_a = Document.query.filter_by(id=doc_a_id, user_id=g.current_user.id).first()
+        doc_b = Document.query.filter_by(id=doc_b_id, user_id=g.current_user.id).first()
+        if not doc_a or not doc_b:
+            return jsonify({"error": "Referenced document not found", "code": "HTTP_404"}), 404
+        result = compare_texts(
+            doc_a.extracted_text or "",
+            doc_b.extracted_text or "",
+            label_a=doc_a.original_name,
+            label_b=doc_b.original_name,
+        )
+        return jsonify({"comparison": result})
+
+    text_a = data.get("text_a")
+    text_b = data.get("text_b")
+    if not isinstance(text_a, str) or not isinstance(text_b, str):
+        return jsonify({
+            "error": "Provide either (doc_a_id and doc_b_id) or (text_a and text_b)",
+            "code": "MISSING_FIELD",
+        }), 400
+
+    result = compare_texts(
+        text_a,
+        text_b,
+        label_a=str(data.get("label_a") or "original"),
+        label_b=str(data.get("label_b") or "revised"),
+    )
+    return jsonify({"comparison": result})

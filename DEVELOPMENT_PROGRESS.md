@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 60
-- **PRs Merged:** 60
+- **PRs Created:** 61
+- **PRs Merged:** 61
 - **Current Phase:** Phase 7 — Advanced functionality (PR 61–70)
 
 ## PR Log
@@ -72,3 +72,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 58 | 6 | Add CaseDeadline model, migration, and deadline tracker endpoints | `core/pr-058-case-deadlines-tracker` | `65ed584` | https://github.com/Gopi2870/JURISAI/pull/58 | 117 passed | Pass | Merged | +247/-3 |
 | 59 | 6 | Add lawyer case review queue and annotation workflow | `core/pr-059-lawyer-case-review-workflow` | `57b9078` | https://github.com/Gopi2870/JURISAI/pull/59 | 118 passed | Pass | Merged | +177/-2 |
 | 60 | 6 | Add end-to-end consultation lifecycle integration test | `core/pr-060-e2e-consultation-lifecycle-tests` | `93162d7` | https://github.com/Gopi2870/JURISAI/pull/60 | 119 passed | Pass | Merged | +130/-2 |
+| 61 | 7 | Add domain legal intake templates API and consultation UI hints | `feat/pr-061-domain-intake-templates` | `3ded458` | https://github.com/Gopi2870/JURISAI/pull/61 | 121 passed | Pass | Merged | +204/-3 |
