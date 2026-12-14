@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 91
-- **PRs Merged:** 91
+- **PRs Created:** 92
+- **PRs Merged:** 92
 - **Current Phase:** Phase 10 — DevOps and production readiness (PR 91–100)
 
 ## PR Log
@@ -103,3 +103,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 89 | 9 | Add live multi-threaded WSGI HTTP server roundtrip smoke test | `test/pr-089-live-wsgi-smoke-suite` | `cf056d7` | https://github.com/Gopi2870/JURISAI/pull/89 | 168 passed | Pass | Merged | +89/-2 |
 | 90 | 9 | Enforce 85% pytest coverage threshold across repo | `ci/pr-090-coverage-gate-enforcement` | `a14c5f2` | https://github.com/Gopi2870/JURISAI/pull/90 | 169 passed | Pass | Merged | +25/-3 |
 | 91 | 10 | Add production WSGI and Gunicorn entrypoints | `devops/pr-091-wsgi-gunicorn-entrypoints` | `fc01bc9` | https://github.com/Gopi2870/JURISAI/pull/91 | 170 passed | Pass | Merged | +78/-3 |
+| 92 | 10 | Add multi-stage non-root Dockerfile and .dockerignore | `devops/pr-092-dockerfile-multi-stage` | `5fce3c6` | https://github.com/Gopi2870/JURISAI/pull/92 | 171 passed | Pass | Merged | +85/-2 |
