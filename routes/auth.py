@@ -127,9 +127,17 @@ def google_login():
         r.raise_for_status()
         gdata = r.json()
         if config.GOOGLE_CLIENT_ID and gdata.get("aud") != config.GOOGLE_CLIENT_ID:
-            return jsonify({"error": "Token audience mismatch"}), 401
+            return jsonify({"error": "Token audience mismatch", "code": "OAUTH_AUDIENCE_MISMATCH"}), 401
+        iss = gdata.get("iss")
+        if iss and iss not in ("accounts.google.com", "https://accounts.google.com"):
+            return jsonify({"error": "Invalid Google token issuer", "code": "OAUTH_INVALID_ISSUER"}), 401
+        email_verified = gdata.get("email_verified")
+        if not (email_verified is True or str(email_verified).lower() == "true"):
+            return jsonify({"error": "Google account email is not verified", "code": "OAUTH_EMAIL_UNVERIFIED"}), 401
         google_id = gdata["sub"]
-        email = gdata.get("email", "").lower()
+        email = (gdata.get("email") or "").strip().lower()
+        if not email:
+            return jsonify({"error": "Google token missing email claim", "code": "OAUTH_MISSING_EMAIL"}), 401
         full_name = gdata.get("name", email)
         avatar = gdata.get("picture", "")
     except Exception as exc:
@@ -149,11 +157,41 @@ def google_login():
         db.session.commit()
         notify_user(user.id, "Welcome!", "Sign in with Google successful.", "success")
     else:
+        if user.provider == "google" and user.provider_id and user.provider_id != google_id:
+            return jsonify({"error": "Google identity mismatch", "code": "OAUTH_SUBJECT_MISMATCH"}), 401
+        if not user.is_active:
+            return jsonify({"error": "Account is disabled", "code": "ACCOUNT_DISABLED"}), 403
         user.last_login = datetime.now(timezone.utc)
         db.session.commit()
 
     token, refresh_token = create_token_pair(user.id, user.role)
     return jsonify({"token": token, "refresh_token": refresh_token, "user": user.to_dict()})
+
+
+@auth_bp.route("/request-verify-email", methods=["POST"])
+@login_required
+def request_verify_email():
+    """Issue a 6-digit OTP to verify the current user's email address."""
+    code = generate_otp(g.current_user.id, "verify_email")
+    payload = {"message": "Verification OTP generated."}
+    if current_app.config.get("EXPOSE_DEV_OTP", False):
+        payload["dev_otp"] = code
+    return jsonify(payload)
+
+
+@auth_bp.route("/verify-email", methods=["POST"])
+@login_required
+def verify_email():
+    """Verify the authenticated user's email using their verify_email OTP."""
+    data = get_json_body()
+    otp_code = (data.get("otp") or "").strip()
+    if not otp_code:
+        return jsonify({"error": "otp is required", "code": "MISSING_FIELD"}), 400
+    if not verify_otp(g.current_user.id, otp_code, "verify_email"):
+        return jsonify({"error": "Invalid or expired OTP", "code": "INVALID_OTP"}), 400
+    g.current_user.is_verified = True
+    db.session.commit()
+    return jsonify({"message": "Email verified successfully.", "user": g.current_user.to_dict()})
 
 
 @auth_bp.route("/forgot-password", methods=["POST"])
