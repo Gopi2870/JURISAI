@@ -17,9 +17,11 @@ from auth import (
     revoke_token,
     verify_otp,
 )
-from models import User, db
+from models import User, UserPreference, db
 from routes.helpers import get_json_body, notify_user
 from services.audit_service import record_audit_event
+from services.i18n import SUPPORTED_LANGUAGES
+from utils.validators import ValidationError, validate_bool, validate_choice
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -262,6 +264,59 @@ def update_profile():
     g.current_user.full_name = full_name
     db.session.commit()
     return jsonify({"user": g.current_user.to_dict()})
+
+
+def _get_or_create_preferences(user_id: str) -> UserPreference:
+    pref = UserPreference.query.filter_by(user_id=user_id).first()
+    if pref is None:
+        pref = UserPreference(user_id=user_id)
+        db.session.add(pref)
+        db.session.commit()
+    return pref
+
+
+@auth_bp.route("/preferences", methods=["GET"])
+@login_required
+def get_preferences():
+    """Return persisted preferences and notification settings for the current user."""
+    pref = _get_or_create_preferences(g.current_user.id)
+    return jsonify({"preferences": pref.to_dict()})
+
+
+@auth_bp.route("/preferences", methods=["PATCH"])
+@login_required
+def update_preferences():
+    """Update user consultation defaults and notification preferences."""
+    pref = _get_or_create_preferences(g.current_user.id)
+    data = get_json_body()
+
+    if "preferred_language" in data:
+        lang_map = {lang.lower(): lang for lang in SUPPORTED_LANGUAGES}
+        raw = (data["preferred_language"] or "").strip().lower()
+        if raw not in lang_map:
+            raise ValidationError(
+                f"Unsupported language. Allowed: {', '.join(SUPPORTED_LANGUAGES)}",
+                code="INVALID_LANGUAGE",
+                field="preferred_language",
+            )
+        pref.preferred_language = lang_map[raw]
+
+    for field in ("default_country", "default_state"):
+        if field in data:
+            val = data[field]
+            setattr(pref, field, val.strip()[:100] if isinstance(val, str) and val.strip() else None)
+
+    for bool_field in ("email_notifications", "deadline_reminders"):
+        if bool_field in data:
+            setattr(pref, bool_field, validate_bool(data[bool_field], bool_field))
+
+    if "digest_frequency" in data:
+        pref.digest_frequency = validate_choice(
+            data["digest_frequency"], ("immediate", "daily", "weekly", "off"), "digest_frequency"
+        )
+
+    db.session.commit()
+    return jsonify({"preferences": pref.to_dict()})
 
 
 @auth_bp.route("/change-password", methods=["POST"])

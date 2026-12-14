@@ -394,3 +394,33 @@ class CaseDeadline(db.Model):
             "reminder_sent": bool(self.reminder_sent),
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+# ── User Preferences & Notification Settings ──────────────────────────────────
+
+class UserPreference(db.Model):
+    __tablename__ = "user_preferences"
+
+    id                  = db.Column(db.String(36), primary_key=True, default=_uuid)
+    user_id             = db.Column(
+        db.String(36), db.ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    preferred_language  = db.Column(db.String(50), default="English", nullable=False)
+    default_country     = db.Column(db.String(100), nullable=True)
+    default_state       = db.Column(db.String(100), nullable=True)
+    email_notifications = db.Column(db.Boolean, default=True, nullable=False)
+    deadline_reminders  = db.Column(db.Boolean, default=True, nullable=False)
+    digest_frequency    = db.Column(db.String(20), default="immediate", nullable=False)
+    updated_at          = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    def to_dict(self):
+        return {
+            "user_id": self.user_id,
+            "preferred_language": self.preferred_language,
+            "default_country": self.default_country,
+            "default_state": self.default_state,
+            "email_notifications": bool(self.email_notifications),
+            "deadline_reminders": bool(self.deadline_reminders),
+            "digest_frequency": self.digest_frequency,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
