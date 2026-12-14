@@ -160,6 +160,8 @@ function resetConsultation() {
   document.querySelectorAll('.urgency-opt').forEach(u=>{u.classList.remove('selected'); if(u.classList.contains('medium'))u.classList.add('selected');});
   document.getElementById('chat-area').innerHTML = '';
   document.getElementById('cf-err').style.display = 'none';
+  const backBtn = document.getElementById('chat-back-report-btn');
+  if (backBtn) backBtn.style.display = 'none';
   updateQuickReplies('intake');
   setProgressStep('intake');
 }
@@ -237,10 +239,39 @@ async function sendChatRaw(text) {
   chatArea.scrollTop = chatArea.scrollHeight;
 }
 
+function showConsultViewMode(mode) {
+  const chatView = document.getElementById('consult-chat-view');
+  const repView  = document.getElementById('consult-report-view');
+  if (mode === 'report') {
+    chatView.style.display = 'none';
+    repView.style.display  = 'flex';
+  } else {
+    repView.style.display  = 'none';
+    chatView.style.display = 'flex';
+  }
+}
+
+function downloadDraftText() {
+  const el = document.getElementById('r-doc-text');
+  if (!el) return;
+  const blob = new Blob([el.textContent], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `legal_draft_${(_activeCaseId || 'document').slice(0, 8)}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function showConsultReport(outputs) {
-  document.getElementById('consult-chat-view').style.display = 'none';
-  document.getElementById('consult-report-view').style.display = 'flex';
+  showConsultViewMode('report');
+  const backBtn = document.getElementById('chat-back-report-btn');
+  if (backBtn) backBtn.style.display = 'inline-flex';
   setProgressStep('complete');
+  const firstTab = document.querySelector('#consult-report-view .rtab');
+  if (firstTab) showReportTab('r-summary', firstTab);
 
   // Summary
   const intake = outputs.intake || {};
@@ -267,10 +298,13 @@ function showConsultReport(outputs) {
   if (comp && comp.checks) {
     let ch = `<h2>Compliance Check</h2>`;
     const statusCls = {compliant:'tag-green',partially_compliant:'tag-warn',non_compliant:'tag-red',unknown:'tag-gray'};
-    ch += `<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+    ch += `<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
       <span class="tag ${statusCls[comp.overall_status]||'tag-gray'}" style="font-size:13px;padding:4px 12px">${(comp.overall_status||'unknown').replace(/_/g,' ')}</span>
       <span style="font-size:13px;color:var(--muted)">Score: <b>${comp.compliance_score||0}/100</b></span>
     </div>`;
+    if (comp.applicable_laws?.length) {
+      ch += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${comp.applicable_laws.map(l=>`<span class="tag tag-blue">${esc(l)}</span>`).join('')}</div>`;
+    }
     if (comp.checks.length) {
       ch += `<div>`;
       comp.checks.forEach(c=>{
@@ -296,7 +330,8 @@ function showConsultReport(outputs) {
   // Document
   if (outputs.document) {
     document.getElementById('r-document').innerHTML = `<h2>Drafted Legal Document</h2>
-      <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px">
+        <button class="btn btn-ghost btn-sm" onclick="downloadDraftText()">&#11015; Download .txt</button>
         <button class="btn btn-ghost btn-sm" onclick="copyToClipboard('r-doc-text')">&#128203; Copy</button>
       </div>
       <pre id="r-doc-text" style="white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:inherit">${esc(outputs.document)}</pre>
