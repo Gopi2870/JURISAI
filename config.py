@@ -95,6 +95,13 @@ class ProductionConfig(BaseConfig):
     TESTING = False
     APP_ENV = "production"
 
+    @classmethod
+    def validate_security(cls, secret_key: str | None = None) -> None:
+        key = secret_key if secret_key is not None else cls.SECRET_KEY
+        weak_placeholders = {"changeme", "secret", "dev", "default", "replace-me"}
+        if not key or len(key) < 32 or key.strip().lower() in weak_placeholders:
+            raise RuntimeError("Production SECRET_KEY must be at least 32 non-default characters.")
+
 
 CONFIG_MAP = {
     "development": DevelopmentConfig,

@@ -11,6 +11,7 @@ from auth import (
     hash_password,
     is_valid_email,
     login_required,
+    revoke_token,
     verify_otp,
 )
 from models import User, db
@@ -216,3 +217,17 @@ def change_password():
     user.password_hash = hash_password(new_password)
     db.session.commit()
     return jsonify({"message": "Password updated successfully."})
+
+
+@auth_bp.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    payload = getattr(g, "token_payload", {}) or {}
+    jti = payload.get("jti", "")
+    exp_ts = payload.get("exp")
+    if isinstance(exp_ts, (int, float)):
+        expires_at = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+    else:
+        expires_at = datetime.now(timezone.utc)
+    revoke_token(jti, g.current_user.id, expires_at, token_type="access")
+    return jsonify({"message": "Logged out successfully"})
