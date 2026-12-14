@@ -100,6 +100,31 @@ function selectDomain(el) {
   document.querySelectorAll('.domain-opt').forEach(d=>d.classList.remove('selected'));
   el.classList.add('selected');
   _selectedDomain = el.dataset.domain;
+  loadDomainTemplate(_selectedDomain);
+}
+
+let _lastDomainStarterPrompt = '';
+async function loadDomainTemplate(domain) {
+  const hint = document.getElementById('domain-template-hint');
+  if (!hint || !domain) return;
+  try {
+    const r = await apiFetch('/templates/intake/' + encodeURIComponent(domain));
+    const tpl = r.template;
+    _lastDomainStarterPrompt = tpl.starter_prompt || '';
+    const qs = (tpl.questions || []).map(q => `<li>${esc(q)}</li>`).join('');
+    const ev = (tpl.recommended_evidence || []).map(e => esc(e)).join(', ');
+    hint.innerHTML = `<strong>${esc(tpl.label)} Guidance:</strong><ul style="margin:4px 0 6px 18px">${qs}</ul>`
+      + (ev ? `<div style="font-size:12px;margin-bottom:6px"><strong>Helpful documents:</strong> ${ev}</div>` : '')
+      + (_lastDomainStarterPrompt ? `<button type="button" class="btn btn-secondary btn-sm" onclick="applyTemplateStarter()">Insert Starter Outline</button>` : '');
+    hint.style.display = 'block';
+  } catch (e) { hint.style.display = 'none'; }
+}
+
+function applyTemplateStarter() {
+  const desc = document.getElementById('cf-description');
+  if (desc && _lastDomainStarterPrompt && !desc.value.trim()) {
+    desc.value = _lastDomainStarterPrompt;
+  }
 }
 
 function selectUrgency(el, val) {
@@ -160,6 +185,8 @@ function resetConsultation() {
   document.querySelectorAll('.urgency-opt').forEach(u=>{u.classList.remove('selected'); if(u.classList.contains('medium'))u.classList.add('selected');});
   document.getElementById('chat-area').innerHTML = '';
   document.getElementById('cf-err').style.display = 'none';
+  const hint = document.getElementById('domain-template-hint');
+  if (hint) { hint.style.display = 'none'; hint.innerHTML = ''; }
   const backBtn = document.getElementById('chat-back-report-btn');
   if (backBtn) backBtn.style.display = 'none';
   updateQuickReplies('intake');

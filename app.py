@@ -38,6 +38,7 @@ from routes.knowledge import knowledge_bp
 from routes.lawyer import lawyer_bp
 from routes.reports import reports_bp
 from routes.research import research_bp
+from routes.templates import templates_bp
 from services.rate_limiter import register_rate_limiter
 from services.security_headers import register_security_headers
 from services.session_store import SessionStore
@@ -105,6 +106,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         assistant_bp,
         knowledge_bp,
         research_bp,
+        templates_bp,
         lawyer_bp,
         admin_bp,
     ):
