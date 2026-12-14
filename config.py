@@ -15,6 +15,8 @@ WATSONX_API_KEY    = os.getenv("WATSONX_API_KEY", "")
 WATSONX_URL        = os.getenv("WATSONX_URL", "https://eu-de.ml.cloud.ibm.com")
 WATSONX_PROJECT_ID = os.getenv("WATSONX_PROJECT_ID", "")
 WATSONX_MODEL_ID   = os.getenv("WATSONX_MODEL_ID", "ibm/granite-4-h-small")
+AI_PROVIDER        = os.getenv("AI_PROVIDER", "watsonx").strip().lower()
+AI_FALLBACK_ON_ERROR = os.getenv("AI_FALLBACK_ON_ERROR", "false").lower() in ("1", "true", "yes")
 
 CHAT_ENDPOINT = f"{WATSONX_URL}/ml/v1/text/chat?version=2023-05-29"
 

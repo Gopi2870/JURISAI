@@ -100,6 +100,7 @@ def chat(
     max_tokens: int = config.DEFAULT_MAX_TOKENS,
     temperature: float = config.DEFAULT_TEMPERATURE,
     max_retries: int = _DEFAULT_MAX_RETRIES,
+    _bypass_provider_dispatch: bool = False,
 ) -> str:
     """
     Send a chat request to IBM WatsonX granite model with retry and token refresh.
@@ -114,6 +115,11 @@ def chat(
     Returns:
         The assistant reply as a plain string.
     """
+    if not _bypass_provider_dispatch and getattr(config, "AI_PROVIDER", "watsonx").lower() in ("mock", "offline"):
+        from services.ai_provider import OfflineMockProvider
+
+        return OfflineMockProvider().chat(messages, system_prompt, max_tokens, temperature)
+
     _validate_credentials()
 
     all_messages = []
