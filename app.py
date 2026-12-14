@@ -37,6 +37,7 @@ from routes.helpers import InvalidJSONError
 from routes.knowledge import knowledge_bp
 from routes.reports import reports_bp
 from services.rate_limiter import register_rate_limiter
+from services.security_headers import register_security_headers
 from services.session_store import SessionStore
 from utils.validators import ValidationError
 
@@ -51,12 +52,15 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         static_url_path="/static",
         template_folder="templates",
     )
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
-
     cfg_cls = config.get_config(config_name)
     app.config.from_object(cfg_cls)
     if config_overrides:
         app.config.update(config_overrides)
+
+    cors_origins = app.config.get("CORS_ORIGINS", "*")
+    if isinstance(cors_origins, list) and cors_origins == ["*"]:
+        cors_origins = "*"
+    CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 
     configure_logging(app)
 
@@ -86,6 +90,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         ttl_seconds=app.config.get("SESSION_TTL_SECONDS", 3600),
     )
     register_rate_limiter(app)
+    register_security_headers(app)
 
     for bp in (
         health_bp,
