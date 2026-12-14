@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 82
-- **PRs Merged:** 82
+- **PRs Created:** 83
+- **PRs Merged:** 83
 - **Current Phase:** Phase 9 — Testing and performance (PR 81–90)
 
 ## PR Log
@@ -94,3 +94,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 80 | 8 | Add Phase 8 AI evaluation and golden benchmark regression suite | `test/pr-080-ai-evaluation-benchmarks` | `f70ee3a` | https://github.com/Gopi2870/JURISAI/pull/80 | 150 passed | Pass | Merged | +112/-2 |
 | 81 | 9 | Add comprehensive agent branch and fallback unit test suite | `test/pr-081-agents-unit-coverage` | `5978c7f` | https://github.com/Gopi2870/JURISAI/pull/81 | 153 passed | Pass | Merged | +100/-3 |
 | 82 | 9 | Add comprehensive Auth, JWT claims, and RBAC matrix tests | `test/pr-082-auth-rbac-matrix` | `2bc96d7` | https://github.com/Gopi2870/JURISAI/pull/82 | 155 passed | Pass | Merged | +88/-2 |
+| 83 | 9 | Add real PDF/DOCX/image extraction tests and pypdf support | `test/pr-083-document-parsers-real-artifacts` | `1408a36` | https://github.com/Gopi2870/JURISAI/pull/83 | 157 passed | Pass | Merged | +79/-4 |

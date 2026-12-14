@@ -7,6 +7,7 @@ from auth import login_required, role_required
 from models import AuditLog, Case, Document, KnowledgeDoc, Report, User, db
 from routes.helpers import active_session_count, get_json_body, paginate_and_sort
 from services.audit_service import record_audit_event
+from services.cache_service import app_cache
 from services.kb_seeder import seed_knowledge_base
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 
@@ -127,6 +128,7 @@ def admin_add_knowledge():
     )
     db.session.add(doc)
     db.session.commit()
+    app_cache.invalidate_prefix("kb:")
     return jsonify({"doc": doc.to_dict()}), 201
 
 
@@ -149,6 +151,7 @@ def admin_update_knowledge(doc_id):
             setattr(doc, opt_field, val.strip() if isinstance(val, str) and val.strip() else None)
 
     db.session.commit()
+    app_cache.invalidate_prefix("kb:")
     return jsonify({"doc": doc.to_dict(brief=False)})
 
 
@@ -157,6 +160,7 @@ def admin_update_knowledge(doc_id):
 @role_required("admin")
 def admin_seed_knowledge():
     result = seed_knowledge_base(added_by=g.current_user.id)
+    app_cache.invalidate_prefix("kb:")
     record_audit_event(
         "admin.knowledge_seeded",
         user_id=g.current_user.id,
@@ -175,6 +179,7 @@ def admin_delete_knowledge(doc_id):
         return jsonify({"error": "Knowledge document not found"}), 404
     db.session.delete(doc)
     db.session.commit()
+    app_cache.invalidate_prefix("kb:")
     record_audit_event("admin.knowledge_deleted", user_id=g.current_user.id, resource_type="knowledge", resource_id=doc_id)
     return jsonify({"deleted": doc_id})
 
