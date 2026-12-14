@@ -7,8 +7,12 @@ Workflow stages:
 """
 
 import json
-from agents import intake_agent, advice_agent, document_agent
+import logging
+import re
+from agents import advice_agent, document_agent
 from agents import rag_agent, compliance_agent
+
+logger = logging.getLogger(__name__)
 
 
 class LegalAidOrchestrator:
@@ -88,7 +92,8 @@ class LegalAidOrchestrator:
         # Stage: Compliance check (auto, non-blocking)
         try:
             self.compliance = compliance_agent.run(summary, jurisdiction, domain)
-        except Exception:
+        except Exception as exc:
+            logger.exception("Compliance check failed during consultation analysis: %s", exc)
             self.compliance = None
 
         # Stage: Ask about document drafting
@@ -136,8 +141,6 @@ class LegalAidOrchestrator:
         )
 
     def _handle_intake(self, user_message: str) -> dict:
-        import re
-
         # Build history with context-aware system prompt embedded as first user turn
         system_prompt = self._build_intake_system_prompt()
 
@@ -150,12 +153,12 @@ class LegalAidOrchestrator:
 
         # Check for completed intake JSON
         intake_data = None
-        match = re.search(r"```json\s*(\{.*?\})\s*```", reply, re.DOTALL)
+        match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", reply, re.DOTALL | re.IGNORECASE)
         if match:
             try:
                 intake_data = json.loads(match.group(1))
             except json.JSONDecodeError:
-                pass
+                logger.warning("Failed to parse fenced intake JSON from model reply")
 
         if intake_data:
             # Merge form context into intake
@@ -194,9 +197,10 @@ class LegalAidOrchestrator:
         if lower not in skip_words and len(lower) > 3:
             doc_type = user_message.strip()
 
-        intake_summary = self.intake.get("summary", self.description)
-        domain         = self.intake.get("domain", self.case_type or "other")
-        jurisdiction   = self.intake.get(
+        intake_ctx = self.intake or {}
+        intake_summary = intake_ctx.get("summary", self.description)
+        domain         = intake_ctx.get("domain", self.case_type or "other")
+        jurisdiction   = intake_ctx.get(
             "jurisdiction",
             f"{self.country}, {self.state}".strip(", ") or "unspecified"
         )
@@ -241,3 +245,26 @@ class LegalAidOrchestrator:
             "urgency":     self.urgency,
             "description": self.description,
         }
+
+    @classmethod
+    def from_dict(cls, data: dict, app=None) -> "LegalAidOrchestrator":
+        """Reconstruct orchestrator state from serialised data."""
+        orch = cls()
+        if app is not None:
+            orch.set_app(app)
+        orch.set_consultation_context(
+            case_type=data.get("case_type", ""),
+            country=data.get("country", ""),
+            state=data.get("state", ""),
+            language=data.get("language", "English"),
+            urgency=data.get("urgency", "medium"),
+            description=data.get("description", ""),
+        )
+        orch.stage = data.get("stage") or "intake"
+        orch.history = list(data.get("history") or [])
+        orch.intake = data.get("intake")
+        orch.research = data.get("research") or ""
+        orch.advice = data.get("advice") or ""
+        orch.document = data.get("document") or ""
+        orch.compliance = data.get("compliance")
+        return orch
