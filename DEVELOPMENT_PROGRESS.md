@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 53
-- **PRs Merged:** 53
+- **PRs Created:** 54
+- **PRs Merged:** 54
 - **Current Phase:** Phase 6 — Core functionality (PR 51–60)
 
 ## PR Log
@@ -65,3 +65,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 51 | 6 | Add validated case workflow stage state-machine and advance endpoint | `core/pr-051-case-stage-state-machine` | `26ba3a2` | https://github.com/Gopi2870/JURISAI/pull/51 | 107 passed | Pass | Merged | +154/-4 |
 | 52 | 6 | Inject linked case documents into agent consultation pipeline | `core/pr-052-case-document-context-injection` | `e7cdada` | https://github.com/Gopi2870/JURISAI/pull/52 | 109 passed | Pass | Merged | +144/-6 |
 | 53 | 6 | Upgrade RAG retriever to TF-IDF cosine-similarity ranking | `core/pr-053-tfidf-rag-retriever` | `fac375b` | https://github.com/Gopi2870/JURISAI/pull/53 | 111 passed | Pass | Merged | +163/-8 |
+| 54 | 6 | Add idempotent starter Legal Knowledge Base seeder and admin endpoint | `core/pr-054-starter-knowledge-base-seeder` | `f14a557` | https://github.com/Gopi2870/JURISAI/pull/54 | 112 passed | Pass | Merged | +218/-2 |
