@@ -3,9 +3,14 @@
 import re
 
 
+from pathlib import Path
+
+
 def _read_html() -> str:
-    with open("index.html", "r", encoding="utf-8") as f:
-        return f.read()
+    parts = [Path("templates/index.html").read_text(encoding="utf-8")]
+    for js_file in sorted(Path("static/js").glob("*.js")):
+        parts.append(js_file.read_text(encoding="utf-8"))
+    return "\n".join(parts)
 
 
 def test_no_duplicate_style_attribute_on_admin_kb():
