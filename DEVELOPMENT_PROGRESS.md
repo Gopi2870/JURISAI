@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 11
-- **PRs Merged:** 11
+- **PRs Created:** 12
+- **PRs Merged:** 12
 - **Current Phase:** Phase 2 — Backend architecture (PR 11–20)
 
 ## PR Log
@@ -23,3 +23,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 9 | 1 | Safe JSON body parsing and centralized API error handlers | `fix/pr-009-json-parsing-and-error-handlers` | `e29ac96` | https://github.com/Gopi2870/JURISAI/pull/9 | 37 passed | Pass | Merged | +121/-16 |
 | 10 | 1 | Shared agent JSON extraction helper and strict flake8 cleanup | `refactor/pr-010-shared-agent-utils-and-lint-cleanup` | `fc485aa` | https://github.com/Gopi2870/JURISAI/pull/10 | 39 passed | Pass | Merged | +107/-41 |
 | 11 | 2 | Environment-specific Config classes and configurable app factory | `arch/pr-011-environment-config-classes` | `d4e11fd` | https://github.com/Gopi2870/JURISAI/pull/11 | 41 passed | Pass | Merged | +123/-18 |
+| 12 | 2 | Extract Auth and Dashboard Flask Blueprints | `arch/pr-012-auth-dashboard-blueprints` | `508d248` | https://github.com/Gopi2870/JURISAI/pull/12 | 43 passed | Pass | Merged | +317/-236 |
