@@ -50,6 +50,7 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        _ensure_schema_columns()
         _seed_admin()          # already inside app_context — no need to re-enter
 
     # In-memory active session orchestrators
@@ -429,25 +430,24 @@ def create_app():
         # Restore or create orchestrator
         orch = _get_orch(case_id)
         if orch is None:
-            orch = LegalAidOrchestrator()
-            orch.set_app(app)
-            orch.set_consultation_context(
-                case_type   = case.case_type,
-                country     = case.country or "",
-                state       = case.state or "",
-                language    = case.language or "English",
-                urgency     = case.urgency or "medium",
-                description = case.description or "",
+            orch = LegalAidOrchestrator.from_dict(
+                {
+                    "case_type": case.case_type,
+                    "country": case.country or "",
+                    "state": case.state or "",
+                    "language": case.language or "English",
+                    "urgency": case.urgency or "medium",
+                    "description": case.description or "",
+                    "history": json.loads(case.chat_history) if case.chat_history else [],
+                    "intake": json.loads(case.intake_data) if case.intake_data else None,
+                    "research": case.research or "",
+                    "advice": case.advice or "",
+                    "document": case.document or "",
+                    "compliance": json.loads(case.compliance) if case.compliance else None,
+                    "stage": case.stage or "intake",
+                },
+                app=app,
             )
-            # Restore history from DB
-            if case.chat_history:
-                orch.history = json.loads(case.chat_history)
-            if case.intake_data:
-                orch.intake = json.loads(case.intake_data)
-                orch.research = case.research or ""
-                orch.advice   = case.advice or ""
-                orch.document = case.document or ""
-                orch.stage    = case.stage or "intake"
             _set_orch(case_id, orch)
 
         try:
@@ -476,6 +476,8 @@ def create_app():
                 case.advice = orch.advice
             if orch.document:
                 case.document = orch.document
+            if orch.compliance is not None:
+                case.compliance = json.dumps(orch.compliance)
             if complete:
                 case.status = "complete"
                 _notify(g.current_user.id, "Consultation complete ✅",
@@ -872,6 +874,17 @@ def create_app():
 
 
 # ── Seeder ────────────────────────────────────────────────────────────────────
+
+def _ensure_schema_columns():
+    """Add new columns safely to existing SQLite tables if missing."""
+    from sqlalchemy import inspect, text
+    inspector = inspect(db.engine)
+    if "cases" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("cases")}
+        if "compliance" not in cols:
+            db.session.execute(text("ALTER TABLE cases ADD COLUMN compliance TEXT"))
+            db.session.commit()
+
 
 def _seed_admin():
     """

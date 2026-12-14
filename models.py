@@ -89,6 +89,7 @@ class Case(db.Model):
     research     = db.Column(db.Text, nullable=True)
     advice       = db.Column(db.Text, nullable=True)
     document     = db.Column(db.Text, nullable=True)
+    compliance   = db.Column(db.Text, nullable=True)    # JSON string
     chat_history = db.Column(db.Text, nullable=True)    # JSON string
     stage        = db.Column(db.String(30), default="consultation_form")
     created_at   = db.Column(db.DateTime, default=_now)
@@ -120,6 +121,7 @@ class Case(db.Model):
             d["research"]     = self.research
             d["advice"]       = self.advice
             d["document"]     = self.document
+            d["compliance"]   = json.loads(self.compliance) if self.compliance else None
             d["chat_history"] = json.loads(self.chat_history) if self.chat_history else []
         return d
 
