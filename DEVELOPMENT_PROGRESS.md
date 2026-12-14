@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 80
-- **PRs Merged:** 80
+- **PRs Created:** 81
+- **PRs Merged:** 81
 - **Current Phase:** Phase 9 — Testing and performance (PR 81–90)
 
 ## PR Log
@@ -92,3 +92,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 78 | 8 | Add SSE streaming responses for case and assistant chats | `ai/pr-078-sse-streaming-chat` | `e236bfe` | https://github.com/Gopi2870/JURISAI/pull/78 | 146 passed | Pass | Merged | +206/-11 |
 | 79 | 8 | Add contract playbook benchmarking agent and endpoint | `ai/pr-079-contract-playbook-benchmarking` | `c9d273f` | https://github.com/Gopi2870/JURISAI/pull/79 | 148 passed | Pass | Merged | +265/-2 |
 | 80 | 8 | Add Phase 8 AI evaluation and golden benchmark regression suite | `test/pr-080-ai-evaluation-benchmarks` | `f70ee3a` | https://github.com/Gopi2870/JURISAI/pull/80 | 150 passed | Pass | Merged | +112/-2 |
+| 81 | 9 | Add comprehensive agent branch and fallback unit test suite | `test/pr-081-agents-unit-coverage` | `5978c7f` | https://github.com/Gopi2870/JURISAI/pull/81 | 153 passed | Pass | Merged | +100/-3 |
