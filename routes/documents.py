@@ -8,7 +8,14 @@ import config
 from auth import login_required
 from models import Case, Document, db
 from routes.helpers import get_json_body, paginate_and_sort
-from services.storage_service import StorageError, delete_stored_file, resolve_safe_path, save_uploaded_file
+from services.storage_service import (
+    StorageError,
+    delete_stored_file,
+    resolve_safe_path,
+    sanitize_original_filename,
+    save_uploaded_file,
+    validate_uploaded_file_content,
+)
 from utils.validators import require_non_empty_str, validate_choice
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/api/documents")
@@ -74,7 +81,13 @@ def upload_document():
     if ext not in config.ALLOWED_EXTENSIONS:
         return jsonify({"error": f"File type .{ext} not allowed"}), 400
 
+    try:
+        validate_uploaded_file_content(file, ext)
+    except StorageError as exc:
+        return jsonify({"error": str(exc), "code": "INVALID_FILE_CONTENT"}), 400
+
     upload_dir = _upload_folder()
+    safe_orig_name = sanitize_original_filename(file.filename, fallback_ext=ext)
     safe_name, save_path, file_size = save_uploaded_file(file, upload_dir, ext)
 
     from agents.document_parser_agent import extract_text
@@ -85,7 +98,7 @@ def upload_document():
         user_id=g.current_user.id,
         case_id=case_id or None,
         filename=safe_name,
-        original_name=file.filename,
+        original_name=safe_orig_name,
         file_type=ext,
         file_size=file_size,
         doc_category=category,
