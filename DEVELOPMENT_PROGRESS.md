@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 35
-- **PRs Merged:** 35
+- **PRs Created:** 36
+- **PRs Merged:** 36
 - **Current Phase:** Phase 4 — Database and API development (PR 31–40)
 
 ## PR Log
@@ -47,3 +47,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 33 | 4 | Add AuditLog and CaseNote models with Alembic migration | `db/pr-033-audit-log-and-case-note-models` | `dddd5c6` | https://github.com/Gopi2870/JURISAI/pull/33 | 74 passed | Pass | Merged | +219/-2 |
 | 34 | 4 | Add pagination and allow-listed sorting to list endpoints | `api/pr-034-pagination-and-sorting` | `d30f952` | https://github.com/Gopi2870/JURISAI/pull/34 | 76 passed | Pass | Merged | +192/-12 |
 | 35 | 4 | Add centralized request validators and structured error codes | `api/pr-035-centralized-validators-and-error-codes` | `b3737e8` | https://github.com/Gopi2870/JURISAI/pull/35 | 78 passed | Pass | Merged | +181/-45 |
+| 36 | 4 | Add Case Notes CRUD and JSON/Markdown case export endpoints | `api/pr-036-case-notes-and-export` | `5da0cd5` | https://github.com/Gopi2870/JURISAI/pull/36 | 80 passed | Pass | Merged | +214/-5 |
