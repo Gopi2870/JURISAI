@@ -313,3 +313,25 @@ def compare_documents():
         label_b=str(data.get("label_b") or "revised"),
     )
     return jsonify({"comparison": result})
+
+
+@documents_bp.route("/<doc_id>/playbook-check", methods=["POST"])
+@login_required
+def playbook_benchmark_document(doc_id):
+    """Benchmark an uploaded document's clauses against standard legal playbooks."""
+    doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
+    if not doc.extracted_text:
+        return jsonify({"error": "No extracted text available for playbook check"}), 400
+
+    data = get_json_body()
+    contract_type = str(data.get("contract_type") or doc.doc_category or "general")
+    use_ai = bool(data.get("use_ai", False))
+
+    from agents.playbook_agent import benchmark_contract
+
+    result = benchmark_contract(doc.extracted_text, contract_type=contract_type, use_ai=use_ai)
+    existing = json.loads(doc.analysis) if doc.analysis else {}
+    existing["playbook"] = result
+    doc.analysis = json.dumps(existing)
+    db.session.commit()
+    return jsonify({"playbook": result})

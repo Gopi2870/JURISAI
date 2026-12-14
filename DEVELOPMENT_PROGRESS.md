@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 77
-- **PRs Merged:** 77
+- **PRs Created:** 78
+- **PRs Merged:** 78
 - **Current Phase:** Phase 8 — AI and intelligent features (PR 71–80)
 
 ## PR Log
@@ -89,3 +89,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 75 | 8 | Add PII detection and reversible redaction engine | `ai/pr-075-pii-redaction-engine` | `229c544` | https://github.com/Gopi2870/JURISAI/pull/75 | 141 passed | Pass | Merged | +229/-3 |
 | 76 | 8 | Add legal triage, urgency, and escalation scoring engine | `ai/pr-076-legal-triage-and-urgency-scorer` | `786e3aa` | https://github.com/Gopi2870/JURISAI/pull/76 | 143 passed | Pass | Merged | +252/-2 |
 | 77 | 8 | Add multi-agent explainability trace and confidence metrics | `ai/pr-077-multi-agent-explainability-trace` | `0017d48` | https://github.com/Gopi2870/JURISAI/pull/77 | 144 passed | Pass | Merged | +203/-2 |
+| 78 | 8 | Add SSE streaming responses for case and assistant chats | `ai/pr-078-sse-streaming-chat` | `e236bfe` | https://github.com/Gopi2870/JURISAI/pull/78 | 146 passed | Pass | Merged | +206/-11 |
