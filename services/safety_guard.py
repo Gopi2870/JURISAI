@@ -51,3 +51,14 @@ def sanitize_prompt_text(text: str, field: str = "message") -> str:
         )
     cleaned = "".join(ch for ch in text if ch in ("\n", "\r", "\t") or ord(ch) >= 32)
     return cleaned.strip()
+
+
+def sanitize_and_redact(text: str, redact_pii_flag: bool = False, field: str = "message") -> tuple[str, dict]:
+    """Sanitize prompt text and optionally redact PII tokens before AI inference."""
+    cleaned = sanitize_prompt_text(text, field=field)
+    if not redact_pii_flag:
+        return cleaned, {"total_redacted": 0, "counts": {}, "mapping": {}}
+    from services.pii_redactor import redact_pii
+
+    redacted = redact_pii(cleaned, mode="token")
+    return redacted["redacted_text"], redacted

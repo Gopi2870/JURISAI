@@ -6,7 +6,8 @@ from flask import Blueprint, jsonify
 from auth import login_required
 from routes.helpers import get_json_body
 from services.limitation_calculator import calculate_limitation
-from utils.validators import ValidationError, require_non_empty_str
+from services.pii_redactor import SUPPORTED_ENTITY_TYPES, SUPPORTED_MODES, redact_pii
+from utils.validators import ValidationError, require_non_empty_str, validate_choice
 
 tools_bp = Blueprint("tools", __name__, url_prefix="/api/tools")
 
@@ -38,3 +39,34 @@ def limitation_check():
         reference_date=ref_date,
     )
     return jsonify(result)
+
+
+@tools_bp.route("/redact-pii", methods=["POST"])
+@login_required
+def redact_pii_endpoint():
+    """Detect and redact sensitive PII (email, phone, SSN, PAN, Aadhaar, card numbers)."""
+    data = get_json_body()
+    text = require_non_empty_str(data, "text", max_len=50000)
+    mode = validate_choice(data.get("mode") or "token", sorted(SUPPORTED_MODES), "mode")
+
+    entity_types = data.get("entity_types")
+    if entity_types is not None:
+        if not isinstance(entity_types, list) or not all(isinstance(t, str) for t in entity_types):
+            raise ValidationError(
+                "entity_types must be a list of entity type names",
+                code="VALIDATION_ERROR",
+                field="entity_types",
+            )
+        normalized = [t.strip().upper() for t in entity_types if t.strip()]
+        invalid = [t for t in normalized if t not in SUPPORTED_ENTITY_TYPES]
+        if invalid:
+            raise ValidationError(
+                f"Unsupported entity types: {', '.join(invalid)}",
+                code="VALIDATION_ERROR",
+                field="entity_types",
+            )
+        entity_types = normalized
+
+    result = redact_pii(text, mode=mode, entity_types=entity_types)
+    return jsonify(result)
+

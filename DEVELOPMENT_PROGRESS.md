@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 73
-- **PRs Merged:** 73
+- **PRs Created:** 74
+- **PRs Merged:** 74
 - **Current Phase:** Phase 8 — AI and intelligent features (PR 71–80)
 
 ## PR Log
@@ -85,3 +85,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 71 | 8 | Add pluggable AIProvider abstraction and deterministic offline fallback | `ai/pr-071-provider-abstraction-and-offline-fallback` | `1ea2972` | https://github.com/Gopi2870/JURISAI/pull/71 | 133 passed | Pass | Merged | +219/-3 |
 | 72 | 8 | Add structured JSON syntax repair and LLM auto-repair wrapper | `ai/pr-072-structured-json-auto-repair` | `2c8cc0b` | https://github.com/Gopi2870/JURISAI/pull/72 | 135 passed | Pass | Merged | +155/-6 |
 | 73 | 8 | Add hybrid BM25 + TF-IDF chunked RAG retriever | `ai/pr-073-hybrid-bm25-chunked-rag` | `18b2636` | https://github.com/Gopi2870/JURISAI/pull/73 | 137 passed | Pass | Merged | +163/-78 |
+| 74 | 8 | Add citation verifier and hallucination guard service | `ai/pr-074-citation-verifier-and-hallucination-guard` | `ca99135` | https://github.com/Gopi2870/JURISAI/pull/74 | 139 passed | Pass | Merged | +322/-2 |
