@@ -1,14 +1,13 @@
 """Reports generation, listing, PDF download, and deletion Blueprint."""
 
-import json
 import os
 from flask import Blueprint, current_app, g, jsonify, send_from_directory
 
 import config
 from auth import login_required
 from models import Case, Report, db
-from routes.helpers import notify_user
-from services.storage_service import delete_stored_file, resolve_safe_path
+from services.agent_pipeline import generate_case_report
+from services.storage_service import delete_stored_file
 
 reports_bp = Blueprint("reports", __name__, url_prefix="/api")
 
@@ -32,44 +31,11 @@ def generate_report(case_id):
     if not case.research or not case.advice:
         return jsonify({"error": "Case consultation must be complete before generating a report"}), 400
 
-    intake_data = json.loads(case.intake_data) if case.intake_data else {}
-
-    from agents.report_generator import generate_pdf, generate_report_content
-
-    report_text = generate_report_content(
-        case_title=case.title,
-        case_type=case.case_type,
-        jurisdiction=f"{case.country or ''}, {case.state or ''}".strip(", ") or "unspecified",
-        intake_data=intake_data,
-        research=case.research,
-        advice=case.advice,
-    )
-
-    report = Report(
-        case_id=case.id,
+    report, report_text, ok = generate_case_report(
+        case=case,
         user_id=g.current_user.id,
-        title=f"Legal Aid Report — {case.title}",
-        report_type="full",
-        content=json.dumps({"text": report_text}),
-    )
-    db.session.add(report)
-    db.session.flush()
-
-    reports_dir = _reports_folder()
-    os.makedirs(reports_dir, exist_ok=True)
-    pdf_name = f"report_{report.id}.pdf"
-    pdf_path = resolve_safe_path(reports_dir, pdf_name)
-    ok = generate_pdf(report_text, case.title, g.current_user.full_name, pdf_path)
-    if ok:
-        report.file_path = pdf_name
-
-    db.session.commit()
-
-    notify_user(
-        g.current_user.id,
-        "Report ready 📄",
-        f"Your report for '{case.title}' is ready to download.",
-        "success",
+        client_name=g.current_user.full_name,
+        reports_dir=_reports_folder(),
     )
 
     return jsonify({
