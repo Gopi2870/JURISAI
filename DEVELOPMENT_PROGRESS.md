@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 76
-- **PRs Merged:** 76
+- **PRs Created:** 77
+- **PRs Merged:** 77
 - **Current Phase:** Phase 8 — AI and intelligent features (PR 71–80)
 
 ## PR Log
@@ -88,3 +88,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 74 | 8 | Add citation verifier and hallucination guard service | `ai/pr-074-citation-verifier-and-hallucination-guard` | `ca99135` | https://github.com/Gopi2870/JURISAI/pull/74 | 139 passed | Pass | Merged | +322/-2 |
 | 75 | 8 | Add PII detection and reversible redaction engine | `ai/pr-075-pii-redaction-engine` | `229c544` | https://github.com/Gopi2870/JURISAI/pull/75 | 141 passed | Pass | Merged | +229/-3 |
 | 76 | 8 | Add legal triage, urgency, and escalation scoring engine | `ai/pr-076-legal-triage-and-urgency-scorer` | `786e3aa` | https://github.com/Gopi2870/JURISAI/pull/76 | 143 passed | Pass | Merged | +252/-2 |
+| 77 | 8 | Add multi-agent explainability trace and confidence metrics | `ai/pr-077-multi-agent-explainability-trace` | `0017d48` | https://github.com/Gopi2870/JURISAI/pull/77 | 144 passed | Pass | Merged | +203/-2 |

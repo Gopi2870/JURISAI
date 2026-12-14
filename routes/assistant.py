@@ -9,12 +9,25 @@ from auth import login_required
 from models import AssistantThread, db
 from routes.helpers import get_json_body, paginate_and_sort
 from services.safety_guard import sanitize_prompt_text
+from services.streaming import build_sse_response, format_sse, iter_text_chunks
 from utils.validators import require_non_empty_str
 from watsonx_client import WatsonXError
 
 logger = logging.getLogger(__name__)
 
 assistant_bp = Blueprint("assistant", __name__, url_prefix="/api/assistant")
+
+
+def _sanitize_chat_messages(messages: list) -> list:
+    sanitized = []
+    for msg in messages:
+        if isinstance(msg, dict) and isinstance(msg.get("content"), str):
+            item = dict(msg)
+            item["content"] = sanitize_prompt_text(item["content"], field="messages")
+            sanitized.append(item)
+        else:
+            sanitized.append(msg)
+    return sanitized
 
 
 @assistant_bp.route("/chat", methods=["POST"])
@@ -27,15 +40,7 @@ def assistant_chat():
     if not messages or not isinstance(messages, list):
         return jsonify({"error": "messages list required"}), 400
 
-    sanitized_messages = []
-    for msg in messages:
-        if isinstance(msg, dict) and isinstance(msg.get("content"), str):
-            item = dict(msg)
-            item["content"] = sanitize_prompt_text(item["content"], field="messages")
-            sanitized_messages.append(item)
-        else:
-            sanitized_messages.append(msg)
-
+    sanitized_messages = _sanitize_chat_messages(messages)
     from agents.legal_assistant_agent import chat as assistant_chat_fn
 
     try:
@@ -44,6 +49,37 @@ def assistant_chat():
     except WatsonXError as exc:
         logger.warning("WatsonX error in assistant_chat: %s", exc)
         return jsonify({"error": "AI service temporarily unavailable"}), 502
+
+
+@assistant_bp.route("/chat/stream", methods=["POST"])
+@login_required
+def assistant_chat_stream():
+    """Stream legal assistant reply chunks over Server-Sent Events (SSE)."""
+    data = get_json_body()
+    messages = data.get("messages", [])
+    context = data.get("context", {})
+
+    if not messages or not isinstance(messages, list):
+        return jsonify({"error": "messages list required"}), 400
+
+    sanitized_messages = _sanitize_chat_messages(messages)
+    ctx_dict = context if isinstance(context, dict) else {}
+    from agents.legal_assistant_agent import chat as assistant_chat_fn
+
+    def _generate():
+        yield format_sse("start", {"status": "streaming"})
+        try:
+            reply = assistant_chat_fn(sanitized_messages, ctx_dict)
+        except WatsonXError as exc:
+            logger.warning("WatsonX error in assistant_chat_stream: %s", exc)
+            yield format_sse("error", {"error": "AI service temporarily unavailable"})
+            return
+
+        for chunk in iter_text_chunks(reply, chunk_size=48):
+            yield format_sse("chunk", {"delta": chunk})
+        yield format_sse("done", {"reply": reply})
+
+    return build_sse_response(_generate())
 
 
 @assistant_bp.route("/threads", methods=["GET"])

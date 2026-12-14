@@ -22,6 +22,7 @@ from services.binder_service import build_case_binder_zip
 from services.case_workflow import next_stage_for, validate_stage_transition
 from services.doc_exporter import export_draft_bytes
 from services.safety_guard import sanitize_prompt_text
+from services.streaming import build_sse_response, format_sse, iter_text_chunks
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 from watsonx_client import WatsonXError
 
@@ -210,6 +211,40 @@ def case_chat(case_id):
     except Exception as exc:
         logger.exception("Unexpected error during case_chat %s: %s", case_id, exc)
         return jsonify({"error": "Internal server error"}), 500
+
+
+@cases_bp.route("/<case_id>/chat/stream", methods=["POST"])
+@login_required
+def case_chat_stream(case_id):
+    """Stream case consultation reply chunks over Server-Sent Events (SSE)."""
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    data = get_json_body()
+    raw_message = (data.get("message") or "").strip()
+    if not raw_message:
+        return jsonify({"error": "message required"}), 400
+    message = sanitize_prompt_text(raw_message, field="message")
+    uid = g.current_user.id
+    app_obj = current_app._get_current_object()
+
+    def _generate():
+        yield format_sse("stage", {"case_id": case.id, "stage": case.stage or "intake"})
+        try:
+            payload = process_case_message(
+                case=case,
+                user_id=uid,
+                message=message,
+                app=app_obj,
+            )
+        except WatsonXError as exc:
+            logger.warning("WatsonX error during case_chat_stream %s: %s", case_id, exc)
+            yield format_sse("error", {"error": "AI service temporarily unavailable"})
+            return
+
+        for chunk in iter_text_chunks(payload.get("reply") or "", chunk_size=48):
+            yield format_sse("chunk", {"delta": chunk})
+        yield format_sse("done", payload)
+
+    return build_sse_response(_generate())
 
 
 @cases_bp.route("/<case_id>/notes", methods=["GET"])
