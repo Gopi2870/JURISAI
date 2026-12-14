@@ -4,7 +4,7 @@ assigns severity, and provides recommendations for each clause.
 """
 
 import watsonx_client
-from agents.utils import extract_json_block
+from services.json_repair import parse_structured_json
 
 SYSTEM_PROMPT = """You are a senior contract lawyer specialising in commercial,
 employment, technology, and consumer contracts.
@@ -69,7 +69,27 @@ def run(contract_text: str, party_role: str = "employee", jurisdiction: str = "u
             temperature=0.1,
         )
 
-        result = extract_json_block(reply)
+        def _repair(bad_text: str, missing: list[str]) -> str:
+            return watsonx_client.chat(
+                [{
+                    "role": "user",
+                    "content": (
+                        f"Fix and return ONLY valid JSON containing keys "
+                        f"{', '.join(missing or ['overall_assessment', 'fairness_score'])} "
+                        f"for this contract review:\n{bad_text[:1500]}"
+                    ),
+                }],
+                system_prompt="Return only a single valid JSON object with no commentary.",
+                max_tokens=1200,
+                temperature=0.0,
+            )
+
+        result = parse_structured_json(
+            reply,
+            required_keys=(),
+            defaults={"risky_clauses": [], "missing_protections": [], "positive_clauses": []},
+            repair_fn=_repair,
+        )
         if result is not None:
             result["disclaimer"] = (
                 "⚠️ This contract review is for informational purposes only and does not "

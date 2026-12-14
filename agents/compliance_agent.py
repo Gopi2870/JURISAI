@@ -4,7 +4,7 @@ applicable laws and regulations, returning Pass/Fail/Warning results.
 """
 
 import watsonx_client
-from agents.utils import extract_json_block
+from services.json_repair import parse_structured_json
 
 SYSTEM_PROMPT = """You are a specialist legal compliance auditor with expertise in
 employment law, consumer protection, contract law, data privacy (GDPR, CCPA),
@@ -57,7 +57,27 @@ def run(scenario: str, jurisdiction: str, domain: str, document_text: str = "") 
             temperature=0.1,
         )
 
-        result = extract_json_block(reply)
+        def _repair(bad_text: str, missing: list[str]) -> str:
+            return watsonx_client.chat(
+                [{
+                    "role": "user",
+                    "content": (
+                        f"Fix and return ONLY valid JSON containing keys "
+                        f"{', '.join(missing or ['compliance_score', 'applicable_laws'])} "
+                        f"for this output:\n{bad_text[:1500]}"
+                    ),
+                }],
+                system_prompt="Return only a single valid JSON object with no commentary.",
+                max_tokens=1000,
+                temperature=0.0,
+            )
+
+        result = parse_structured_json(
+            reply,
+            required_keys=(),
+            defaults={"checks": [], "applicable_laws": [], "remediation": []},
+            repair_fn=_repair,
+        )
         if result is not None:
             result["disclaimer"] = (
                 "⚠️ This compliance check is informational only. "
