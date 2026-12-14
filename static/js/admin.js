@@ -6,6 +6,7 @@ async function loadAdmin() {
   try {
     const [analytics, users] = await Promise.all([apiFetch('/admin/analytics'), apiFetch('/admin/users')]);
     const g = document.getElementById('admin-analytics');
+    const roles = analytics.users_by_role || {};
     g.innerHTML = [
       ['Total Users',analytics.total_users,'&#128100;'],
       ['Total Cases',analytics.total_cases,'&#128196;'],
@@ -14,6 +15,7 @@ async function loadAdmin() {
       ['Documents',analytics.total_documents,'&#128194;'],
       ['Reports',analytics.total_reports,'&#128202;'],
       ['Active Sessions',analytics.active_sessions,'&#129302;'],
+      ['Lawyers / Admins',`${roles.lawyer||0} / ${roles.admin||0}`,'&#9878;'],
     ].map(([lbl,val,icon])=>`<div class="analytics-card"><div style="font-size:22px">${icon}</div><div class="analytics-val">${val}</div><div class="analytics-lbl">${lbl}</div></div>`).join('');
     renderAdminUsers(users.users||[]);
     loadKnowledgeBase();
@@ -22,15 +24,24 @@ async function loadAdmin() {
 
 function renderAdminUsers(users) {
   const tbody = document.getElementById('admin-users-tbody');
-  tbody.innerHTML = users.map(u=>`
+  tbody.innerHTML = users.map(u=>{
+    const isSelf = _user && u.id === _user.id;
+    return `
     <tr>
       <td style="font-weight:600">${esc(u.full_name)}</td>
       <td>${esc(u.email)}</td>
-      <td><span class="tag ${u.role==='admin'?'tag-red':u.role==='lawyer'?'tag-purple':'tag-blue'}">${u.role}</span></td>
-      <td><span class="tag tag-gray">${u.provider}</span></td>
+      <td>
+        <select aria-label="Role for ${esc(u.email)}" ${isSelf ? 'disabled' : ''} onchange="changeUserRole('${u.id}', this.value)" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-size:12px">
+          <option value="citizen" ${u.role==='citizen'?'selected':''}>citizen</option>
+          <option value="lawyer" ${u.role==='lawyer'?'selected':''}>lawyer</option>
+          <option value="admin" ${u.role==='admin'?'selected':''}>admin</option>
+        </select>
+      </td>
+      <td><span class="tag tag-gray">${esc(u.provider||'local')}</span></td>
       <td>${u.is_active?'<span class="tag tag-green">Active</span>':'<span class="tag tag-red">Disabled</span>'}</td>
-      <td><button class="btn btn-ghost btn-sm" onclick="toggleUserActive('${u.id}',${!u.is_active})">${u.is_active?'Disable':'Enable'}</button></td>
-    </tr>`).join('');
+      <td><button class="btn btn-ghost btn-sm" ${isSelf ? 'disabled title="Cannot disable your own account"' : ''} onclick="toggleUserActive('${u.id}',${!u.is_active})">${u.is_active?'Disable':'Enable'}</button></td>
+    </tr>`;
+  }).join('');
 }
 
 async function adminSearchUsers() {
@@ -39,11 +50,28 @@ async function adminSearchUsers() {
   try {
     const res = await apiFetch(`/admin/users?q=${encodeURIComponent(q)}&role=${r}`);
     renderAdminUsers(res.users||[]);
-  } catch(e) {}
+  } catch(e) { showToast('User search failed: ' + e.message, 'error'); }
+}
+
+async function changeUserRole(id, role) {
+  try {
+    await apiFetch(`/admin/users/${id}`, 'PATCH', { role });
+    showToast('User role updated', 'success');
+    loadAdmin();
+  } catch(e) {
+    showToast('Role update failed: ' + e.message, 'error');
+    loadAdmin();
+  }
 }
 
 async function toggleUserActive(id, active) {
-  try { await apiFetch(`/admin/users/${id}`,'PATCH',{is_active:active}); showToast('User updated','success'); loadAdmin(); } catch(e) {}
+  try {
+    await apiFetch(`/admin/users/${id}`,'PATCH',{is_active:active});
+    showToast('User updated','success');
+    loadAdmin();
+  } catch(e) {
+    showToast('Update failed: ' + e.message, 'error');
+  }
 }
 
 function showAdminTab(id, el) {
@@ -64,7 +92,7 @@ async function loadKnowledgeBase() {
       <div class="doc-meta">${capitalize(d.domain||'general')} &bull; ${esc(d.jurisdiction||'all')} &bull; ${capitalize(d.doc_type)}</div></div>
       <button class="btn btn-danger btn-sm" onclick="deleteKbDoc('${d.id}')">&#128465;</button>
     </div>`).join('');
-  } catch(e) {}
+  } catch(e) { showToast('Failed to load knowledge base', 'error'); }
 }
 
 function showAddKbDoc() { document.getElementById('kb-add-form').style.display='block'; }
@@ -82,6 +110,10 @@ async function addKbDoc() {
       source_url:document.getElementById('kb-source').value.trim(),
     });
     showToast('Document added to knowledge base','success');
+    ['kb-title','kb-content','kb-domain','kb-juris','kb-source'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
     document.getElementById('kb-add-form').style.display='none';
     loadKnowledgeBase();
   } catch(e) { showToast('Failed: '+e.message,'error'); }
@@ -89,6 +121,5 @@ async function addKbDoc() {
 
 async function deleteKbDoc(id) {
   if (!confirm('Delete this knowledge base document?')) return;
-  try { await apiFetch(`/admin/knowledge/${id}`,'DELETE',{}); showToast('Deleted','success'); loadKnowledgeBase(); } catch(e) {}
+  try { await apiFetch(`/admin/knowledge/${id}`,'DELETE',{}); showToast('Deleted','success'); loadKnowledgeBase(); } catch(e) { showToast('Delete failed: ' + e.message, 'error'); }
 }
-
