@@ -1,13 +1,15 @@
 """Document upload, parsing, analysis, contract review, and compliance Blueprint (/api/documents/*)."""
 
 import json
-from flask import Blueprint, current_app, g, jsonify, request
+import os
+from flask import Blueprint, current_app, g, jsonify, request, send_from_directory
 
 import config
 from auth import login_required
 from models import Case, Document, db
 from routes.helpers import get_json_body, paginate_and_sort
-from services.storage_service import delete_stored_file, save_uploaded_file
+from services.storage_service import StorageError, delete_stored_file, resolve_safe_path, save_uploaded_file
+from utils.validators import require_non_empty_str, validate_choice
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/api/documents")
 
@@ -100,6 +102,55 @@ def upload_document():
 def get_document(doc_id):
     doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
     return jsonify({"document": doc.to_dict(include_text=True)})
+
+
+@documents_bp.route("/<doc_id>", methods=["PATCH"])
+@login_required
+def update_document(doc_id):
+    doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
+    data = get_json_body()
+
+    if "case_id" in data:
+        raw_cid = data["case_id"]
+        cid = raw_cid.strip() if isinstance(raw_cid, str) else ""
+        if not cid:
+            doc.case_id = None
+        else:
+            owned_case = Case.query.filter_by(id=cid, user_id=g.current_user.id).first()
+            if not owned_case:
+                return jsonify({"error": "Referenced case not found", "code": "CASE_NOT_FOUND"}), 404
+            doc.case_id = cid
+
+    cat_key = "doc_category" if "doc_category" in data else ("category" if "category" in data else None)
+    if cat_key is not None:
+        doc.doc_category = validate_choice(data[cat_key], config.DOC_CATEGORIES, "doc_category")
+
+    if "original_name" in data:
+        doc.original_name = require_non_empty_str(
+            data, "original_name", max_len=255, message="original_name cannot be empty"
+        )
+
+    db.session.commit()
+    return jsonify({"document": doc.to_dict()})
+
+
+@documents_bp.route("/<doc_id>/download", methods=["GET"])
+@login_required
+def download_document(doc_id):
+    doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
+    upload_dir = _upload_folder()
+    try:
+        full_path = resolve_safe_path(upload_dir, doc.filename)
+    except StorageError:
+        return jsonify({"error": "Stored file path is invalid", "code": "STORAGE_ERROR"}), 400
+    if not os.path.isfile(full_path):
+        return jsonify({"error": "File not found on storage", "code": "HTTP_404"}), 404
+    return send_from_directory(
+        os.path.abspath(upload_dir),
+        doc.filename,
+        as_attachment=True,
+        download_name=doc.original_name,
+    )
 
 
 @documents_bp.route("/<doc_id>/analyse", methods=["POST"])
