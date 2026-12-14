@@ -6,6 +6,7 @@ import config
 from auth import login_required, role_required
 from models import Case, Document, KnowledgeDoc, Report, User, db
 from routes.helpers import active_session_count, get_json_body, paginate_and_sort
+from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -53,24 +54,19 @@ def admin_update_user(user_id):
     data = get_json_body()
 
     if "role" in data:
-        new_role = (data["role"] or "").strip().lower()
-        if new_role not in config.USER_ROLES:
-            return jsonify({"error": f"Invalid role. Allowed: {', '.join(config.USER_ROLES)}"}), 400
+        new_role = validate_choice(data["role"], config.USER_ROLES, "role")
         if user.id == g.current_user.id and new_role != "admin":
-            return jsonify({"error": "Cannot demote your own admin account"}), 400
+            raise ValidationError("Cannot demote your own admin account", code="SELF_DEMOTION_FORBIDDEN")
         user.role = new_role
 
     if "is_active" in data:
-        if not isinstance(data["is_active"], bool):
-            return jsonify({"error": "is_active must be a boolean"}), 400
-        if user.id == g.current_user.id and not data["is_active"]:
-            return jsonify({"error": "Cannot disable your own account"}), 400
-        user.is_active = data["is_active"]
+        is_active = validate_bool(data["is_active"], "is_active")
+        if user.id == g.current_user.id and not is_active:
+            raise ValidationError("Cannot disable your own account", code="SELF_DISABLE_FORBIDDEN")
+        user.is_active = is_active
 
     if "is_verified" in data:
-        if not isinstance(data["is_verified"], bool):
-            return jsonify({"error": "is_verified must be a boolean"}), 400
-        user.is_verified = data["is_verified"]
+        user.is_verified = validate_bool(data["is_verified"], "is_verified")
 
     db.session.commit()
     return jsonify({"user": user.to_dict()})
@@ -109,14 +105,14 @@ def admin_list_knowledge():
 @role_required("admin")
 def admin_add_knowledge():
     data = get_json_body()
-    if not data.get("title") or not data.get("content"):
-        return jsonify({"error": "title and content required"}), 400
+    title = require_non_empty_str(data, "title", max_len=255, message="title and content required")
+    content = require_non_empty_str(data, "content", max_len=100000, message="title and content required")
     doc = KnowledgeDoc(
-        title=data["title"],
+        title=title,
         domain=data.get("domain"),
         jurisdiction=data.get("jurisdiction"),
         doc_type=data.get("doc_type", "statute"),
-        content=data["content"],
+        content=content,
         source_url=data.get("source_url"),
         added_by=g.current_user.id,
     )

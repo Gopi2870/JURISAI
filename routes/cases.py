@@ -16,6 +16,7 @@ from routes.helpers import (
     set_session_orch,
 )
 from services.agent_pipeline import process_case_message
+from utils.validators import require_non_empty_str, validate_choice
 from watsonx_client import WatsonXError
 
 logger = logging.getLogger(__name__)
@@ -64,18 +65,10 @@ def list_cases():
 @login_required
 def create_case():
     data = get_json_body()
-    title = (data.get("title") or "").strip()
-    case_type = (data.get("case_type") or "").strip().lower()
-    urgency = (data.get("urgency") or "medium").strip().lower()
-
-    if not title:
-        return jsonify({"error": "title is required"}), 400
-    if not case_type:
-        return jsonify({"error": "case_type is required"}), 400
-    if case_type not in config.LEGAL_DOMAINS:
-        return jsonify({"error": f"Invalid case_type. Allowed: {', '.join(config.LEGAL_DOMAINS)}"}), 400
-    if urgency not in config.URGENCY_LEVELS:
-        return jsonify({"error": f"Invalid urgency. Allowed: {', '.join(config.URGENCY_LEVELS)}"}), 400
+    title = require_non_empty_str(data, "title", max_len=255)
+    case_type_raw = require_non_empty_str(data, "case_type", max_len=50)
+    case_type = validate_choice(case_type_raw, config.LEGAL_DOMAINS, "case_type")
+    urgency = validate_choice(data.get("urgency"), config.URGENCY_LEVELS, "urgency", default="medium")
 
     case = Case(
         user_id=g.current_user.id,
@@ -128,20 +121,11 @@ def update_case(case_id):
     case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
     data = get_json_body()
     if "title" in data:
-        title = (data["title"] or "").strip()
-        if not title:
-            return jsonify({"error": "title cannot be empty"}), 400
-        case.title = title
+        case.title = require_non_empty_str(data, "title", max_len=255, message="title cannot be empty")
     if "status" in data:
-        status = (data["status"] or "").strip().lower()
-        if status not in config.CASE_STATUSES:
-            return jsonify({"error": f"Invalid status. Allowed: {', '.join(config.CASE_STATUSES)}"}), 400
-        case.status = status
+        case.status = validate_choice(data["status"], config.CASE_STATUSES, "status")
     if "urgency" in data:
-        urgency = (data["urgency"] or "").strip().lower()
-        if urgency not in config.URGENCY_LEVELS:
-            return jsonify({"error": f"Invalid urgency. Allowed: {', '.join(config.URGENCY_LEVELS)}"}), 400
-        case.urgency = urgency
+        case.urgency = validate_choice(data["urgency"], config.URGENCY_LEVELS, "urgency")
     if "description" in data:
         case.description = (data["description"] or "").strip()
 
