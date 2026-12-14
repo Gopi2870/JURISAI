@@ -1,14 +1,17 @@
 """Authentication routes Blueprint (/api/auth/*)."""
 
+import jwt
 from datetime import datetime, timezone
 from flask import Blueprint, current_app, g, jsonify
 
 import config
 from auth import (
     check_password,
-    create_token,
+    create_token_pair,
+    decode_token,
     generate_otp,
     hash_password,
+    is_token_revoked,
     is_valid_email,
     login_required,
     revoke_token,
@@ -58,8 +61,8 @@ def signup():
         "success",
     )
 
-    token = create_token(user.id, user.role)
-    return jsonify({"token": token, "user": user.to_dict()}), 201
+    token, refresh_token = create_token_pair(user.id, user.role)
+    return jsonify({"token": token, "refresh_token": refresh_token, "user": user.to_dict()}), 201
 
 
 @auth_bp.route("/login", methods=["POST"])
@@ -82,8 +85,8 @@ def login():
     user.last_login = datetime.now(timezone.utc)
     db.session.commit()
 
-    token = create_token(user.id, user.role)
-    return jsonify({"token": token, "user": user.to_dict()})
+    token, refresh_token = create_token_pair(user.id, user.role)
+    return jsonify({"token": token, "refresh_token": refresh_token, "user": user.to_dict()})
 
 
 @auth_bp.route("/google", methods=["POST"])
@@ -126,8 +129,8 @@ def google_login():
         user.last_login = datetime.now(timezone.utc)
         db.session.commit()
 
-    token = create_token(user.id, user.role)
-    return jsonify({"token": token, "user": user.to_dict()})
+    token, refresh_token = create_token_pair(user.id, user.role)
+    return jsonify({"token": token, "refresh_token": refresh_token, "user": user.to_dict()})
 
 
 @auth_bp.route("/forgot-password", methods=["POST"])
@@ -219,6 +222,43 @@ def change_password():
     return jsonify({"message": "Password updated successfully."})
 
 
+@auth_bp.route("/refresh", methods=["POST"])
+def refresh_tokens():
+    """Exchange a valid unrevoked refresh token for a rotated token pair."""
+    data = get_json_body()
+    refresh_jwt = (data.get("refresh_token") or "").strip()
+    if not refresh_jwt:
+        return jsonify({"error": "refresh_token is required", "code": "MISSING_FIELD"}), 400
+
+    try:
+        payload = decode_token(refresh_jwt)
+    except jwt.ExpiredSignatureError:
+        return jsonify({"error": "Refresh token expired", "code": "TOKEN_EXPIRED"}), 401
+    except jwt.InvalidTokenError:
+        return jsonify({"error": "Invalid refresh token", "code": "INVALID_TOKEN"}), 401
+
+    if payload.get("type") != "refresh":
+        return jsonify({"error": "Refresh token required", "code": "INVALID_TOKEN_TYPE"}), 401
+    jti = payload.get("jti", "")
+    if is_token_revoked(jti):
+        return jsonify({"error": "Refresh token has been revoked", "code": "TOKEN_REVOKED"}), 401
+
+    user = db.session.get(User, payload.get("sub"))
+    if not user or not user.is_active:
+        return jsonify({"error": "User not found or inactive", "code": "USER_INACTIVE"}), 401
+
+    exp_ts = payload.get("exp")
+    expires_at = (
+        datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+        if isinstance(exp_ts, (int, float))
+        else datetime.now(timezone.utc)
+    )
+    revoke_token(jti, user.id, expires_at, token_type="refresh")
+
+    new_access, new_refresh = create_token_pair(user.id, user.role)
+    return jsonify({"token": new_access, "refresh_token": new_refresh, "user": user.to_dict()})
+
+
 @auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
@@ -230,4 +270,21 @@ def logout():
     else:
         expires_at = datetime.now(timezone.utc)
     revoke_token(jti, g.current_user.id, expires_at, token_type="access")
+
+    data = get_json_body()
+    refresh_jwt = (data.get("refresh_token") or "").strip()
+    if refresh_jwt:
+        try:
+            r_payload = decode_token(refresh_jwt)
+            if r_payload.get("type") == "refresh" and r_payload.get("sub") == g.current_user.id:
+                r_exp = r_payload.get("exp")
+                r_exp_dt = (
+                    datetime.fromtimestamp(r_exp, tz=timezone.utc)
+                    if isinstance(r_exp, (int, float))
+                    else datetime.now(timezone.utc)
+                )
+                revoke_token(r_payload.get("jti", ""), g.current_user.id, r_exp_dt, token_type="refresh")
+        except jwt.InvalidTokenError:
+            pass
+
     return jsonify({"message": "Logged out successfully"})

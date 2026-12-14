@@ -32,8 +32,18 @@ def check_password(plain: str, hashed: str) -> bool:
 
 # ── JWT ───────────────────────────────────────────────────────────────────────
 
-def create_token(user_id: str, role: str, token_type: str = "access") -> str:
+def create_token(
+    user_id: str,
+    role: str,
+    token_type: str = "access",
+    expires_delta: timedelta | None = None,
+) -> str:
     now = datetime.now(timezone.utc)
+    if expires_delta is None:
+        if token_type == "refresh":
+            expires_delta = timedelta(days=getattr(config, "JWT_REFRESH_EXPIRY_DAYS", 7))
+        else:
+            expires_delta = timedelta(hours=config.JWT_EXPIRY_HOURS)
     payload = {
         "sub": user_id,
         "role": role,
@@ -42,9 +52,17 @@ def create_token(user_id: str, role: str, token_type: str = "access") -> str:
         "iss": JWT_ISSUER,
         "aud": JWT_AUDIENCE,
         "iat": now,
-        "exp": now + timedelta(hours=config.JWT_EXPIRY_HOURS),
+        "exp": now + expires_delta,
     }
     return jwt.encode(payload, config.SECRET_KEY, algorithm="HS256")
+
+
+def create_token_pair(user_id: str, role: str) -> tuple[str, str]:
+    """Return ``(access_token, refresh_token)`` for an authenticated user."""
+    return (
+        create_token(user_id, role, token_type="access"),
+        create_token(user_id, role, token_type="refresh"),
+    )
 
 
 def decode_token(token: str) -> dict:
