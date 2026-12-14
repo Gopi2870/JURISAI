@@ -26,6 +26,9 @@ SECRET_KEY       = os.getenv("SECRET_KEY", secrets.token_hex(32))
 JWT_EXPIRY_HOURS = int(os.getenv("JWT_EXPIRY_HOURS", "24"))
 JWT_REFRESH_EXPIRY_DAYS = int(os.getenv("JWT_REFRESH_EXPIRY_DAYS", "7"))
 OTP_EXPIRY_MINS  = int(os.getenv("OTP_EXPIRY_MINS", "10"))
+MAX_LOGIN_ATTEMPTS = int(os.getenv("MAX_LOGIN_ATTEMPTS", "5"))
+LOCKOUT_MINUTES    = int(os.getenv("LOCKOUT_MINUTES", "15"))
+MAX_OTP_ATTEMPTS   = int(os.getenv("MAX_OTP_ATTEMPTS", "5"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///legal_aid.db")
 

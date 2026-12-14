@@ -1,7 +1,7 @@
 """Authentication routes Blueprint (/api/auth/*)."""
 
 import jwt
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, g, jsonify
 
 import config
@@ -77,12 +77,35 @@ def login():
     user = User.query.filter_by(email=email, provider="local").first()
     if not user or not user.password_hash:
         return jsonify({"error": "Invalid email or password"}), 401
+
+    now = datetime.now(timezone.utc)
+    if user.locked_until:
+        locked_until = (
+            user.locked_until.replace(tzinfo=timezone.utc)
+            if user.locked_until.tzinfo is None
+            else user.locked_until
+        )
+        if locked_until > now:
+            return jsonify({
+                "error": "Account temporarily locked due to too many failed login attempts",
+                "code": "ACCOUNT_LOCKED",
+            }), 423
+        user.locked_until = None
+        user.failed_login_attempts = 0
+
     if not check_password(password, user.password_hash):
+        user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+        if user.failed_login_attempts >= getattr(config, "MAX_LOGIN_ATTEMPTS", 5):
+            user.locked_until = now + timedelta(minutes=getattr(config, "LOCKOUT_MINUTES", 15))
+        db.session.commit()
         return jsonify({"error": "Invalid email or password"}), 401
+
     if not user.is_active:
         return jsonify({"error": "Account is disabled"}), 403
 
-    user.last_login = datetime.now(timezone.utc)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login = now
     db.session.commit()
 
     token, refresh_token = create_token_pair(user.id, user.role)

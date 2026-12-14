@@ -149,8 +149,8 @@ def generate_otp(user_id: str, purpose: str = "password_reset") -> str:
 def verify_otp(user_id: str, code: str, purpose: str = "password_reset") -> bool:
     now = datetime.now(timezone.utc)
     record = OTPRecord.query.filter_by(
-        user_id=user_id, otp_code=code, purpose=purpose, used=False
-    ).first()
+        user_id=user_id, purpose=purpose, used=False
+    ).order_by(OTPRecord.created_at.desc()).first()
     if not record:
         return False
     # Make expires_at timezone-aware if needed
@@ -158,6 +158,12 @@ def verify_otp(user_id: str, code: str, purpose: str = "password_reset") -> bool
     if exp.tzinfo is None:
         exp = exp.replace(tzinfo=timezone.utc)
     if exp < now:
+        return False
+    if not secrets.compare_digest(str(record.otp_code), str(code or "")):
+        record.attempts = (record.attempts or 0) + 1
+        if record.attempts >= getattr(config, "MAX_OTP_ATTEMPTS", 5):
+            record.used = True
+        db.session.commit()
         return False
     record.used = True
     db.session.commit()
