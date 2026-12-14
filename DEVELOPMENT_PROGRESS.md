@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 4
-- **PRs Merged:** 4
+- **PRs Created:** 5
+- **PRs Merged:** 5
 - **Current Phase:** Phase 1 — Bug fixes and code quality (PR 1–10)
 
 ## PR Log
@@ -16,3 +16,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 2 | 1 | Fix admin self-signup privilege escalation, User.to_dict is_active, and OTP gating | `fix/pr-002-auth-privilege-and-user-serialization` | `6e8e9d0` | https://github.com/Gopi2870/JURISAI/pull/2 | 10 passed | Pass | Merged | +134/-21 |
 | 3 | 1 | Fix IDOR in document upload and validate case/admin inputs | `fix/pr-003-idor-and-input-validation` | `7952567` | https://github.com/Gopi2870/JURISAI/pull/3 | 14 passed | Pass | Merged | +207/-27 |
 | 4 | 1 | Fix ReportLab XML escaping and authenticated PDF report downloads | `fix/pr-004-pdf-xml-escaping-and-download-auth` | `a72ac89` | https://github.com/Gopi2870/JURISAI/pull/4 | 17 passed | Pass | Merged | +117/-14 |
+| 5 | 1 | Fix openCase restoration, XSS escaping, and duplicate HTML attributes | `fix/pr-005-frontend-open-case-and-xss` | `dcdb5a2` | https://github.com/Gopi2870/JURISAI/pull/5 | 21 passed | Pass | Merged | +81/-13 |
