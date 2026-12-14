@@ -17,6 +17,7 @@ from routes.helpers import (
     set_session_orch,
 )
 from services.agent_pipeline import process_case_message
+from services.safety_guard import sanitize_prompt_text
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 from watsonx_client import WatsonXError
 
@@ -151,9 +152,10 @@ def delete_case(case_id):
 def case_chat(case_id):
     case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
     data = get_json_body()
-    message = (data.get("message") or "").strip()
-    if not message:
+    raw_message = (data.get("message") or "").strip()
+    if not raw_message:
         return jsonify({"error": "message required"}), 400
+    message = sanitize_prompt_text(raw_message, field="message")
 
     try:
         response_payload = process_case_message(

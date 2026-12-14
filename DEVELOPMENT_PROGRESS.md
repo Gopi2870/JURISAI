@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 46
-- **PRs Merged:** 46
+- **PRs Created:** 47
+- **PRs Merged:** 47
 - **Current Phase:** Phase 5 — Security and authentication (PR 41–50)
 
 ## PR Log
@@ -58,3 +58,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 44 | 5 | Add sliding-window API rate limiter and HTTP 429 headers | `sec/pr-044-sliding-window-rate-limiter` | `0686ecb` | https://github.com/Gopi2870/JURISAI/pull/44 | 93 passed | Pass | Merged | +158/-2 |
 | 45 | 5 | Add OWASP security headers middleware and configurable CORS | `sec/pr-045-security-headers-and-cors` | `accd735` | https://github.com/Gopi2870/JURISAI/pull/45 | 95 passed | Pass | Merged | +98/-4 |
 | 46 | 5 | Enforce file magic-byte verification and filename sanitization | `sec/pr-046-file-magic-bytes-and-upload-hardening` | `c96218b` | https://github.com/Gopi2870/JURISAI/pull/46 | 97 passed | Pass | Merged | +121/-4 |
+| 47 | 5 | Harden Google OAuth claim checks and add email OTP verification | `sec/pr-047-google-oauth-and-email-verification` | `f1fcbed` | https://github.com/Gopi2870/JURISAI/pull/47 | 99 passed | Pass | Merged | +126/-4 |
