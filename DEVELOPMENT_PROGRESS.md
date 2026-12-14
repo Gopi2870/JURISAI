@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 48
-- **PRs Merged:** 48
+- **PRs Created:** 49
+- **PRs Merged:** 49
 - **Current Phase:** Phase 5 — Security and authentication (PR 41–50)
 
 ## PR Log
@@ -60,3 +60,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 46 | 5 | Enforce file magic-byte verification and filename sanitization | `sec/pr-046-file-magic-bytes-and-upload-hardening` | `c96218b` | https://github.com/Gopi2870/JURISAI/pull/46 | 97 passed | Pass | Merged | +121/-4 |
 | 47 | 5 | Harden Google OAuth claim checks and add email OTP verification | `sec/pr-047-google-oauth-and-email-verification` | `f1fcbed` | https://github.com/Gopi2870/JURISAI/pull/47 | 99 passed | Pass | Merged | +126/-4 |
 | 48 | 5 | Add prompt-injection detection and input safety guard | `sec/pr-048-prompt-injection-safety-guard` | `0ef02ee` | https://github.com/Gopi2870/JURISAI/pull/48 | 101 passed | Pass | Merged | +126/-5 |
+| 49 | 5 | Add audit logging service and admin audit-logs endpoint | `sec/pr-049-audit-logging-service-and-admin-logs` | `ff93229` | https://github.com/Gopi2870/JURISAI/pull/49 | 102 passed | Pass | Merged | +126/-3 |
