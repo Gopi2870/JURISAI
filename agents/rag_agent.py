@@ -10,6 +10,7 @@ import re
 from collections import Counter
 
 import watsonx_client
+from services.i18n import language_prompt_directive
 
 _STOPWORDS = {
     "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
@@ -134,6 +135,7 @@ def run(
     jurisdiction: str,
     domain: str,
     app=None,
+    language: str = "English",
 ) -> str:
     """
     Run RAG-enhanced legal research.
@@ -173,6 +175,7 @@ def run(
         f"Issue Summary:\n{intake_summary}"
         + kb_context
         + "\n\nProvide a comprehensive legal research brief with citations."
+        + language_prompt_directive(language)
     )
 
     return watsonx_client.chat(

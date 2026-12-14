@@ -5,6 +5,7 @@ tailored to the user's situation.
 """
 
 import watsonx_client
+from services.i18n import language_prompt_directive
 
 SYSTEM_PROMPT = """You are a skilled legal drafter with experience across multiple
 practice areas and jurisdictions.
@@ -32,7 +33,13 @@ Supported document types:
 - General Complaint Letter"""
 
 
-def run(intake_summary: str, domain: str, jurisdiction: str, document_type: str = "auto") -> str:
+def run(
+    intake_summary: str,
+    domain: str,
+    jurisdiction: str,
+    document_type: str = "auto",
+    language: str = "English",
+) -> str:
     """
     Draft a legal document based on the intake scenario.
 
@@ -56,6 +63,7 @@ def run(intake_summary: str, domain: str, jurisdiction: str, document_type: str 
         f"Jurisdiction: {jurisdiction}\n\n"
         f"Issue Summary:\n{intake_summary}\n\n"
         f"{doc_instruction} for this situation."
+        + language_prompt_directive(language)
     )
     return watsonx_client.chat(
         [{"role": "user", "content": user_msg}],
