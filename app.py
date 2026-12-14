@@ -41,8 +41,9 @@ from routes.research import research_bp
 from routes.resources import resources_bp
 from routes.templates import templates_bp
 from routes.tools import tools_bp
-from services.rate_limiter import register_rate_limiter
 from services.http_cache import register_http_cache
+from services.metrics import register_metrics
+from services.rate_limiter import register_rate_limiter
 from services.security_headers import register_security_headers
 from services.session_store import SessionStore
 from utils.validators import ValidationError
@@ -98,6 +99,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     register_rate_limiter(app)
     register_security_headers(app)
     register_http_cache(app)
+    register_metrics(app)
 
     for bp in (
         health_bp,

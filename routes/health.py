@@ -1,7 +1,7 @@
 """Static UI and health check Blueprint."""
 
 import os
-from flask import Blueprint, current_app, jsonify, render_template
+from flask import Blueprint, Response, current_app, jsonify, render_template
 from sqlalchemy import text
 
 import config
@@ -60,3 +60,13 @@ def health_ready():
         "checks": checks,
         "active_sessions": active_session_count(),
     }), status_code
+
+
+@health_bp.route("/api/metrics")
+def metrics():
+    """Expose Prometheus-compatible runtime request, latency, and session metrics."""
+    registry = current_app.extensions.get("metrics_registry")
+    if registry is None:
+        return Response("# metrics disabled\n", mimetype="text/plain")
+    body = registry.render_prometheus(active_sessions=active_session_count())
+    return Response(body, mimetype="text/plain; version=0.0.4; charset=utf-8")
