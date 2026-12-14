@@ -3,7 +3,8 @@
 from flask import Blueprint, g, jsonify
 
 from auth import login_required
-from models import Case, Document, Notification, Report, db
+from models import Case, Document, Report
+from services import notification_service
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/api")
 
@@ -17,13 +18,8 @@ def dashboard():
     pending_cases = Case.query.filter_by(user_id=uid, status="active").count()
     total_docs = Document.query.filter_by(user_id=uid).count()
     total_reports = Report.query.filter_by(user_id=uid).count()
-    unread_notifs = Notification.query.filter_by(user_id=uid, is_read=False).count()
-    notifications = (
-        Notification.query.filter_by(user_id=uid)
-        .order_by(Notification.created_at.desc())
-        .limit(10)
-        .all()
-    )
+    unread_notifs = notification_service.unread_count(uid)
+    notifications = notification_service.list_user_notifications(uid, limit=10)
 
     return jsonify({
         "stats": {
@@ -41,18 +37,14 @@ def dashboard():
 @dashboard_bp.route("/notifications/<notif_id>/read", methods=["PATCH"])
 @login_required
 def mark_notification_read(notif_id):
-    notif = Notification.query.filter_by(id=notif_id, user_id=g.current_user.id).first_or_404()
-    notif.is_read = True
-    db.session.commit()
+    notif = notification_service.mark_read(g.current_user.id, notif_id)
+    if notif is None:
+        return jsonify({"error": "Notification not found"}), 404
     return jsonify({"ok": True})
 
 
 @dashboard_bp.route("/notifications/read-all", methods=["POST"])
 @login_required
 def mark_all_read():
-    # synchronize_session=False is required for bulk UPDATE in SQLAlchemy 2.x
-    Notification.query.filter_by(user_id=g.current_user.id, is_read=False).update(
-        {"is_read": True}, synchronize_session=False
-    )
-    db.session.commit()
+    notification_service.mark_all_read(g.current_user.id)
     return jsonify({"ok": True})

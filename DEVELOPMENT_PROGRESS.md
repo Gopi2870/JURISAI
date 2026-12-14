@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 16
-- **PRs Merged:** 16
+- **PRs Created:** 17
+- **PRs Merged:** 17
 - **Current Phase:** Phase 2 — Backend architecture (PR 11–20)
 
 ## PR Log
@@ -28,3 +28,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 14 | 2 | Extract Documents Blueprint into routes/documents.py | `arch/pr-014-documents-blueprint` | `97fe995` | https://github.com/Gopi2870/JURISAI/pull/14 | 45 passed | Pass | Merged | +207/-150 |
 | 15 | 2 | Extract Reports and Legal Assistant Blueprints | `arch/pr-015-reports-assistant-blueprints` | `1840803` | https://github.com/Gopi2870/JURISAI/pull/15 | 46 passed | Pass | Merged | +172/-121 |
 | 16 | 2 | Extract Admin & Health Blueprints and slim app.py factory | `arch/pr-016-admin-health-blueprints` | `12b79db` | https://github.com/Gopi2870/JURISAI/pull/16 | 48 passed | Pass | Merged | +203/-165 |
+| 17 | 2 | Bounded Thread-Safe LRU/TTL SessionStore Service | `arch/pr-017-ttl-session-store` | `e11ae26` | https://github.com/Gopi2870/JURISAI/pull/17 | 50 passed | Pass | Merged | +124/-25 |
