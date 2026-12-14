@@ -103,6 +103,7 @@ class Case(db.Model):
     documents    = db.relationship("Document", foreign_keys="Document.case_id", backref="case", lazy="dynamic")
     reports      = db.relationship("Report", backref="case", lazy="dynamic", cascade="all, delete-orphan")
     notes        = db.relationship("CaseNote", backref="case", lazy="dynamic", cascade="all, delete-orphan")
+    deadlines    = db.relationship("CaseDeadline", backref="case", lazy="dynamic", cascade="all, delete-orphan")
 
     def to_dict(self, brief=True):
         d = {
@@ -362,3 +363,34 @@ class AssistantThread(db.Model):
         if include_messages:
             d["messages"] = parsed_msgs
         return d
+
+
+# ── Case Deadlines & Priority Reminders ───────────────────────────────────────
+
+class CaseDeadline(db.Model):
+    __tablename__ = "case_deadlines"
+
+    id            = db.Column(db.String(36), primary_key=True, default=_uuid)
+    case_id       = db.Column(db.String(36), db.ForeignKey("cases.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id       = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
+    title         = db.Column(db.String(255), nullable=False)
+    due_date      = db.Column(db.DateTime, nullable=False, index=True)
+    priority      = db.Column(db.String(20), default="medium")  # high|medium|low
+    status        = db.Column(db.String(20), default="pending", index=True)  # pending|completed|missed
+    notes         = db.Column(db.Text, nullable=True)
+    reminder_sent = db.Column(db.Boolean, default=False)
+    created_at    = db.Column(db.DateTime, default=_now)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "case_id": self.case_id,
+            "user_id": self.user_id,
+            "title": self.title,
+            "due_date": self.due_date.isoformat() if self.due_date else None,
+            "priority": self.priority,
+            "status": self.status,
+            "notes": self.notes,
+            "reminder_sent": bool(self.reminder_sent),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
