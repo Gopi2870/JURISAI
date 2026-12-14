@@ -1,9 +1,10 @@
 """Shared helpers for Flask route blueprints."""
 
-from flask import request
+import threading
+from flask import current_app, request
 from werkzeug.exceptions import BadRequest
 
-from models import db, Notification
+from models import Notification, db
 
 
 class InvalidJSONError(BadRequest):
@@ -36,3 +37,33 @@ def notify_user(user_id: str, title: str, message: str, notif_type: str = "info"
     )
     db.session.add(notif)
     db.session.commit()
+
+
+def _session_store() -> tuple[dict, threading.Lock]:
+    sessions = current_app.extensions.setdefault("sessions", {})
+    lock = current_app.extensions.setdefault("sessions_lock", threading.Lock())
+    return sessions, lock
+
+
+def get_session_orch(sid: str):
+    sessions, lock = _session_store()
+    with lock:
+        return sessions.get(sid)
+
+
+def set_session_orch(sid: str, orch) -> None:
+    sessions, lock = _session_store()
+    with lock:
+        sessions[sid] = orch
+
+
+def pop_session_orch(sid: str) -> None:
+    sessions, lock = _session_store()
+    with lock:
+        sessions.pop(sid, None)
+
+
+def active_session_count() -> int:
+    sessions, lock = _session_store()
+    with lock:
+        return len(sessions)

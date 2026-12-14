@@ -17,7 +17,6 @@ import logging
 import os
 import uuid
 import threading
-from datetime import datetime, timezone
 
 from flask import Flask, request, jsonify, send_from_directory, g
 from flask_cors import CORS
@@ -28,9 +27,9 @@ from models import db, User, Case, Document, Report, KnowledgeDoc
 from auth import hash_password, login_required, role_required
 from orchestrator import LegalAidOrchestrator
 from routes.auth import auth_bp
+from routes.cases import cases_bp
 from routes.dashboard import dashboard_bp
-from routes.helpers import InvalidJSONError, get_json_body, notify_user
-from watsonx_client import WatsonXError
+from routes.helpers import InvalidJSONError, active_session_count, get_json_body, notify_user
 
 logger = logging.getLogger(__name__)
 
@@ -67,22 +66,17 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(cases_bp)
 
-    # In-memory active session orchestrators
+    # In-memory active session orchestrators shared via app.extensions
     _sessions: dict[str, LegalAidOrchestrator] = {}
     _lock = threading.Lock()
+    app.extensions["sessions"] = _sessions
+    app.extensions["sessions_lock"] = _lock
 
     # ─────────────────────────────────────────────────────────────────
     # Helpers
     # ─────────────────────────────────────────────────────────────────
-
-    def _get_orch(sid):
-        with _lock:
-            return _sessions.get(sid)
-
-    def _set_orch(sid, orch):
-        with _lock:
-            _sessions[sid] = orch
 
     def _notify(user_id, title, message, notif_type="info", link=None):
         notify_user(user_id, title, message, notif_type=notif_type, link=link)
@@ -118,213 +112,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
 
     @app.route("/api/health")
     def health():
-        return jsonify({"status": "ok", "active_sessions": len(_sessions)})
-
-    # ─────────────────────────────────────────────────────────────────
-    # CASES (Consultations)
-    # ─────────────────────────────────────────────────────────────────
-
-    @app.route("/api/cases", methods=["GET"])
-    @login_required
-    def list_cases():
-        uid    = g.current_user.id
-        search = request.args.get("q", "")
-        status = request.args.get("status", "")
-        domain = request.args.get("domain", "")
-
-        query = Case.query.filter_by(user_id=uid)
-        if search:
-            query = query.filter(Case.title.ilike(f"%{search}%"))
-        if status:
-            query = query.filter_by(status=status)
-        if domain:
-            query = query.filter_by(case_type=domain)
-
-        cases = query.order_by(Case.updated_at.desc()).all()
-        return jsonify({"cases": [c.to_dict() for c in cases]})
-
-
-    @app.route("/api/cases", methods=["POST"])
-    @login_required
-    def create_case():
-        data = _get_json_body()
-        title = (data.get("title") or "").strip()
-        case_type = (data.get("case_type") or "").strip().lower()
-        urgency = (data.get("urgency") or "medium").strip().lower()
-
-        if not title:
-            return jsonify({"error": "title is required"}), 400
-        if not case_type:
-            return jsonify({"error": "case_type is required"}), 400
-        if case_type not in config.LEGAL_DOMAINS:
-            return jsonify({"error": f"Invalid case_type. Allowed: {', '.join(config.LEGAL_DOMAINS)}"}), 400
-        if urgency not in config.URGENCY_LEVELS:
-            return jsonify({"error": f"Invalid urgency. Allowed: {', '.join(config.URGENCY_LEVELS)}"}), 400
-
-        case = Case(
-            user_id     = g.current_user.id,
-            title       = title,
-            case_type   = case_type,
-            country     = (data.get("country") or "").strip(),
-            state       = (data.get("state") or "").strip(),
-            language    = (data.get("language") or "English").strip() or "English",
-            urgency     = urgency,
-            description = (data.get("description") or "").strip(),
-        )
-        db.session.add(case)
-        db.session.commit()
-
-        # Create orchestrator and configure it
-        orch = LegalAidOrchestrator()
-        orch.set_app(app)
-        orch.set_consultation_context(
-            case_type   = case.case_type,
-            country     = case.country,
-            state       = case.state,
-            language    = case.language,
-            urgency     = case.urgency,
-            description = case.description,
-        )
-        _set_orch(case.id, orch)
-
-        _notify(g.current_user.id, "New case opened",
-                f"Case '{case.title}' is ready for consultation.", "info", f"/cases/{case.id}")
-
-        return jsonify({"case": case.to_dict(brief=False)}), 201
-
-
-    @app.route("/api/cases/<case_id>", methods=["GET"])
-    @login_required
-    def get_case(case_id):
-        case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
-        docs    = [d.to_dict() for d in case.documents.all()]
-        reports = [r.to_dict() for r in case.reports.all()]
-        return jsonify({"case": case.to_dict(brief=False), "documents": docs, "reports": reports})
-
-
-    @app.route("/api/cases/<case_id>", methods=["PATCH"])
-    @login_required
-    def update_case(case_id):
-        case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
-        data = _get_json_body()
-        if "title" in data:
-            title = (data["title"] or "").strip()
-            if not title:
-                return jsonify({"error": "title cannot be empty"}), 400
-            case.title = title
-        if "status" in data:
-            status = (data["status"] or "").strip().lower()
-            if status not in config.CASE_STATUSES:
-                return jsonify({"error": f"Invalid status. Allowed: {', '.join(config.CASE_STATUSES)}"}), 400
-            case.status = status
-        if "urgency" in data:
-            urgency = (data["urgency"] or "").strip().lower()
-            if urgency not in config.URGENCY_LEVELS:
-                return jsonify({"error": f"Invalid urgency. Allowed: {', '.join(config.URGENCY_LEVELS)}"}), 400
-            case.urgency = urgency
-        if "description" in data:
-            case.description = (data["description"] or "").strip()
-        # Explicitly set updated_at (onupdate callables are unreliable with SQLite)
-        case.updated_at = datetime.now(timezone.utc)
-        db.session.add(case)
-        db.session.commit()
-        return jsonify({"case": case.to_dict()})
-
-
-    @app.route("/api/cases/<case_id>", methods=["DELETE"])
-    @login_required
-    def delete_case(case_id):
-        case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
-        db.session.delete(case)
-        db.session.commit()
-        with _lock:
-            _sessions.pop(case_id, None)
-        return jsonify({"deleted": case_id})
-
-
-    @app.route("/api/cases/<case_id>/chat", methods=["POST"])
-    @login_required
-    def case_chat(case_id):
-        case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
-        data    = _get_json_body()
-        message = (data.get("message") or "").strip()
-        if not message:
-            return jsonify({"error": "message required"}), 400
-
-        # Restore or create orchestrator
-        orch = _get_orch(case_id)
-        if orch is None:
-            orch = LegalAidOrchestrator.from_dict(
-                {
-                    "case_type": case.case_type,
-                    "country": case.country or "",
-                    "state": case.state or "",
-                    "language": case.language or "English",
-                    "urgency": case.urgency or "medium",
-                    "description": case.description or "",
-                    "history": json.loads(case.chat_history) if case.chat_history else [],
-                    "intake": json.loads(case.intake_data) if case.intake_data else None,
-                    "research": case.research or "",
-                    "advice": case.advice or "",
-                    "document": case.document or "",
-                    "compliance": json.loads(case.compliance) if case.compliance else None,
-                    "stage": case.stage or "intake",
-                },
-                app=app,
-            )
-            _set_orch(case_id, orch)
-
-        try:
-            result = orch.send(message)
-
-            if result.get("trigger_analysis"):
-                analysis = orch.run_analysis()
-                reply = result["reply"] + "\n\n---\n\n" + analysis["reply"]
-                stage = analysis["stage"]
-                complete = analysis["complete"]
-                outputs  = analysis.get("outputs")
-            else:
-                reply    = result["reply"]
-                stage    = result["stage"]
-                complete = result["complete"]
-                outputs  = result.get("outputs")
-
-            # Persist state — always add to session so SQLite tracks the dirty object
-            case.stage        = orch.stage
-            case.chat_history = json.dumps(orch.history)
-            if orch.intake:
-                case.intake_data = json.dumps(orch.intake)
-            if orch.research:
-                case.research = orch.research
-            if orch.advice:
-                case.advice = orch.advice
-            if orch.document:
-                case.document = orch.document
-            if orch.compliance is not None:
-                case.compliance = json.dumps(orch.compliance)
-            if complete:
-                case.status = "complete"
-                _notify(g.current_user.id, "Consultation complete ✅",
-                        f"Your legal analysis for '{case.title}' is ready.", "success", f"/cases/{case_id}")
-            case.updated_at = datetime.now(timezone.utc)
-            db.session.add(case)
-            db.session.commit()
-
-            return jsonify({
-                "case_id":  case_id,
-                "stage":    stage,
-                "reply":    reply,
-                "complete": complete,
-                "outputs":  outputs,
-            })
-
-        except WatsonXError as exc:
-            logger.warning("WatsonX error during case_chat %s: %s", case_id, exc)
-            return jsonify({"error": "AI service temporarily unavailable"}), 502
-        except Exception as exc:
-            logger.exception("Unexpected error during case_chat %s: %s", case_id, exc)
-            return jsonify({"error": "Internal server error"}), 500
-
+        return jsonify({"status": "ok", "active_sessions": active_session_count()})
 
     # ─────────────────────────────────────────────────────────────────
     # DOCUMENTS
@@ -648,7 +436,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             "complete_cases":  Case.query.filter_by(status="complete").count(),
             "total_documents": Document.query.count(),
             "total_reports":   Report.query.count(),
-            "active_sessions": len(_sessions),
+            "active_sessions": active_session_count(),
             "users_by_role": {
                 "citizen": User.query.filter_by(role="citizen").count(),
                 "lawyer":  User.query.filter_by(role="lawyer").count(),
