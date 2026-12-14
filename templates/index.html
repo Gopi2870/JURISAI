@@ -451,8 +451,10 @@
           <div class="form-row"><label>Email</label><input type="text" id="p-email" readonly style="opacity:.6"/></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:16px 0"/>
           <div class="section-label">Change Password</div>
+          <div class="form-row"><label>Current Password</label><input type="password" id="p-curpass" placeholder="Enter current password"/></div>
           <div class="form-row"><label>New Password</label><input type="password" id="p-newpass" placeholder="Min 8 characters"/></div>
           <div class="form-row"><label>Confirm Password</label><input type="password" id="p-confirmpass" placeholder="Repeat password"/></div>
+          <div id="profile-err" class="alert alert-warn" style="display:none"></div>
           <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
         </div>
       </div>

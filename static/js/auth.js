@@ -89,13 +89,54 @@ function doLogout() {
 // PROFILE
 // ═══════════════════════════════════════════════════════
 function loadProfile() {
+  clearErr('profile-err');
   document.getElementById('profile-avatar').textContent = (_user?.full_name||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
   document.getElementById('profile-name').textContent  = _user?.full_name||'';
   document.getElementById('profile-email').textContent = _user?.email||'';
   document.getElementById('profile-role').textContent  = _user?.role||'citizen';
   document.getElementById('p-name').value  = _user?.full_name||'';
   document.getElementById('p-email').value = _user?.email||'';
+  document.getElementById('p-curpass').value = '';
+  document.getElementById('p-newpass').value = '';
+  document.getElementById('p-confirmpass').value = '';
 }
 
-function saveProfile() { showToast('Profile update coming in next version','info'); }
+async function saveProfile() {
+  clearErr('profile-err');
+  const fullName = document.getElementById('p-name').value.trim();
+  const curPass  = document.getElementById('p-curpass').value;
+  const newPass  = document.getElementById('p-newpass').value;
+  const confPass = document.getElementById('p-confirmpass').value;
+
+  if (!fullName) return setErr('profile-err', 'Full name cannot be empty');
+  if (newPass || confPass) {
+    if (newPass.length < 8) return setErr('profile-err', 'New password must be at least 8 characters');
+    if (newPass !== confPass) return setErr('profile-err', 'New passwords do not match');
+    if (!curPass) return setErr('profile-err', 'Current password is required to change password');
+  }
+
+  showLoading('Saving profile…');
+  try {
+    if (fullName !== (_user?.full_name || '')) {
+      const res = await apiFetch('/auth/profile', 'PATCH', { full_name: fullName });
+      _user = res.user;
+      localStorage.setItem('la_user', JSON.stringify(_user));
+      const initials = (_user.full_name || 'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+      document.getElementById('tb-avatar').textContent = initials;
+      document.getElementById('tb-user-name').textContent = _user.full_name;
+    }
+    if (newPass) {
+      await apiFetch('/auth/change-password', 'POST', {
+        current_password: curPass,
+        new_password: newPass,
+      });
+    }
+    hideLoading();
+    loadProfile();
+    showToast('Profile updated!', 'success');
+  } catch (e) {
+    hideLoading();
+    setErr('profile-err', e.message);
+  }
+}
 

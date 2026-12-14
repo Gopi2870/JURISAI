@@ -179,3 +179,40 @@ def reset_password():
 @login_required
 def me():
     return jsonify({"user": g.current_user.to_dict()})
+
+
+@auth_bp.route("/profile", methods=["PATCH"])
+@login_required
+def update_profile():
+    data = get_json_body()
+    full_name = (data.get("full_name") or "").strip()
+    if not full_name:
+        return jsonify({"error": "full_name is required"}), 400
+    if len(full_name) > 255:
+        return jsonify({"error": "full_name must be at most 255 characters"}), 400
+
+    g.current_user.full_name = full_name
+    db.session.commit()
+    return jsonify({"user": g.current_user.to_dict()})
+
+
+@auth_bp.route("/change-password", methods=["POST"])
+@login_required
+def change_password():
+    data = get_json_body()
+    current_password = data.get("current_password", "")
+    new_password = data.get("new_password", "")
+
+    if not new_password or len(new_password) < 8:
+        return jsonify({"error": "New password must be at least 8 characters"}), 400
+
+    user = g.current_user
+    if user.password_hash:
+        if not current_password or not check_password(current_password, user.password_hash):
+            return jsonify({"error": "Current password is incorrect"}), 401
+        if current_password == new_password:
+            return jsonify({"error": "New password must differ from current password"}), 400
+
+    user.password_hash = hash_password(new_password)
+    db.session.commit()
+    return jsonify({"message": "Password updated successfully."})

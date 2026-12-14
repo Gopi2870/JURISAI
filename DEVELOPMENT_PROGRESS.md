@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 21
-- **PRs Merged:** 21
+- **PRs Created:** 22
+- **PRs Merged:** 22
 - **Current Phase:** Phase 3 — Frontend improvements (PR 21–30)
 
 ## PR Log
@@ -33,3 +33,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 19 | 2 | Add Structured JSON Logging and X-Request-ID Tracing | `arch/pr-019-structured-logging-and-request-tracing` | `562c6e2` | https://github.com/Gopi2870/JURISAI/pull/19 | 55 passed | Pass | Merged | +128/-2 |
 | 20 | 2 | Extract Agent Pipeline Service Layer | `arch/pr-020-agent-pipeline-service` | `2d7ce39` | https://github.com/Gopi2870/JURISAI/pull/20 | 56 passed | Pass | Merged | +187/-111 |
 | 21 | 3 | Split monolithic index.html into modular templates and static assets | `feat/pr-021-split-frontend-css-js-templates` | `565f6e0` | https://github.com/Gopi2870/JURISAI/pull/21 | 57 passed | Pass | Merged | +373/-342 |
+| 22 | 3 | Modularize Frontend JS by Domain and Restrict Signup Roles | `feat/pr-022-modularize-frontend-js-and-signup-roles` | `8905624` | https://github.com/Gopi2870/JURISAI/pull/22 | 58 passed | Pass | Merged | +942/-911 |
