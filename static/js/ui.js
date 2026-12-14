@@ -61,3 +61,13 @@ function urgencyTag(u) { return {high:'tag-red',medium:'tag-warn',low:'tag-green
 function statusTag(s) { return {active:'tag-blue',complete:'tag-green',archived:'tag-gray',pending:'tag-warn'}[s]||'tag-gray'; }
 function domainIcon(d) { return {employment:'&#128188;',family:'&#128106;',housing:'&#127968;',criminal:'&#9878;',immigration:'&#127758;',consumer:'&#128722;',civil_rights:'&#9878;',business:'&#128200;',other:'&#128196;'}[d]||'&#128196;'; }
 function fileIcon(ext) { return {pdf:'&#128196;',docx:'&#128196;',doc:'&#128196;',txt:'&#128220;',png:'&#128247;',jpg:'&#128247;',jpeg:'&#128247;',gif:'&#128247;',webp:'&#128247;'}[ext]||'&#128196;'; }
+
+// ═══════════════════════════════════════════════════════
+// DARK MODE
+// ═══════════════════════════════════════════════════════
+function toggleDark() {
+  _dark = !_dark;
+  document.body.classList.toggle('dark', _dark);
+  localStorage.setItem('la_dark', _dark?'1':'0');
+}
+

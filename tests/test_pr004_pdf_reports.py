@@ -61,7 +61,10 @@ def test_generate_and_download_report_requires_auth_and_succeeds(app, client, au
 
 
 def test_index_html_uses_authenticated_download_helper():
-    with open("templates/index.html", "r", encoding="utf-8") as f:
-        html = f.read()
-    assert "downloadReport(" in html
-    assert 'href="/api/reports/' not in html
+    from pathlib import Path
+    combined = (
+        Path("templates/index.html").read_text(encoding="utf-8")
+        + Path("static/js/reports.js").read_text(encoding="utf-8")
+    )
+    assert "downloadReport(" in combined
+    assert 'href="/api/reports/' not in combined
