@@ -5,8 +5,6 @@ Retrieves relevant knowledge from the local database first,
 then synthesises with WatsonX to produce cited legal research.
 """
 
-import json
-import re
 import watsonx_client
 
 
@@ -21,8 +19,8 @@ def _retrieve_knowledge(domain: str, jurisdiction: str, db) -> list[dict]:
             )
         if jurisdiction:
             query = query.filter(
-                (KnowledgeDoc.jurisdiction.ilike(f"%{jurisdiction}%")) |
-                (KnowledgeDoc.jurisdiction.is_(None))
+                (KnowledgeDoc.jurisdiction.ilike(f"%{jurisdiction}%"))
+                | (KnowledgeDoc.jurisdiction.is_(None))
             )
         docs = query.limit(5).all()
         return [{"title": d.title, "content": d.content[:800], "source": d.source_url or "Internal KB"} for d in docs]

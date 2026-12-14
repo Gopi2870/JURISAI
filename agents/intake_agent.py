@@ -5,6 +5,7 @@ into one of the supported legal domains.
 """
 
 import watsonx_client
+from agents.utils import extract_json_block
 
 SYSTEM_PROMPT = """You are a compassionate and professional legal intake specialist.
 Your role is to:
@@ -40,19 +41,11 @@ def run(user_message: str, history: list[dict]) -> dict:
           "intake":   dict | None — parsed intake data if complete
         }
     """
-    import json, re
-
     history = history + [{"role": "user", "content": user_message}]
     reply = watsonx_client.chat(history, system_prompt=SYSTEM_PROMPT)
 
     # Check for completed intake JSON
-    intake_data = None
-    match = re.search(r"```json\s*(\{.*?\})\s*```", reply, re.DOTALL)
-    if match:
-        try:
-            intake_data = json.loads(match.group(1))
-        except json.JSONDecodeError:
-            intake_data = None
+    intake_data = extract_json_block(reply)
 
     return {
         "reply": reply,

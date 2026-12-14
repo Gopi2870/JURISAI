@@ -3,9 +3,8 @@ Compliance Checker Agent — verifies a document or scenario against
 applicable laws and regulations, returning Pass/Fail/Warning results.
 """
 
-import json
-import re
 import watsonx_client
+from agents.utils import extract_json_block
 
 SYSTEM_PROMPT = """You are a specialist legal compliance auditor with expertise in
 employment law, consumer protection, contract law, data privacy (GDPR, CCPA),
@@ -58,9 +57,8 @@ def run(scenario: str, jurisdiction: str, domain: str, document_text: str = "") 
             temperature=0.1,
         )
 
-        match = re.search(r"```json\s*(\{.*?\})\s*```", reply, re.DOTALL)
-        if match:
-            result = json.loads(match.group(1))
+        result = extract_json_block(reply)
+        if result is not None:
             result["disclaimer"] = (
                 "⚠️ This compliance check is informational only. "
                 "Consult a qualified lawyer for definitive compliance advice."

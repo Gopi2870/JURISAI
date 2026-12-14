@@ -6,11 +6,10 @@ Workflow stages:
   consultation_form → intake → research → advice → document_choice → complete
 """
 
-import json
 import logging
-import re
 from agents import advice_agent, document_agent
 from agents import rag_agent, compliance_agent
+from agents.utils import extract_json_block
 
 logger = logging.getLogger(__name__)
 
@@ -152,13 +151,9 @@ class LegalAidOrchestrator:
         self.history.append({"role": "assistant",  "content": reply})
 
         # Check for completed intake JSON
-        intake_data = None
-        match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", reply, re.DOTALL | re.IGNORECASE)
-        if match:
-            try:
-                intake_data = json.loads(match.group(1))
-            except json.JSONDecodeError:
-                logger.warning("Failed to parse fenced intake JSON from model reply")
+        intake_data = extract_json_block(reply)
+        if intake_data is None and "```" in reply:
+            logger.warning("Failed to parse fenced intake JSON from model reply")
 
         if intake_data:
             # Merge form context into intake
