@@ -31,6 +31,54 @@ def notify_user(user_id: str, title: str, message: str, notif_type: str = "info"
     create_notification(user_id, title, message, notif_type=notif_type, link=link)
 
 
+def paginate_and_sort(
+    query,
+    sort_columns: dict,
+    default_sort: str,
+    default_order: str = "desc",
+    default_per_page: int = 50,
+    max_per_page: int = 100,
+):
+    """Apply allow-listed sorting and 1-indexed pagination to a SQLAlchemy query."""
+    sort_by = (request.args.get("sort_by") or default_sort).strip().lower()
+    if sort_by not in sort_columns:
+        sort_by = default_sort
+
+    order = (request.args.get("order") or default_order).strip().lower()
+    if order not in ("asc", "desc"):
+        order = default_order
+
+    col = sort_columns[sort_by]
+    ordered_query = query.order_by(col.asc() if order == "asc" else col.desc())
+
+    raw_page = request.args.get("page")
+    raw_per_page = request.args.get("per_page")
+    try:
+        page = max(1, int(raw_page)) if raw_page is not None else 1
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per_page = int(raw_per_page) if raw_per_page is not None else default_per_page
+    except (TypeError, ValueError):
+        per_page = default_per_page
+    per_page = max(1, min(per_page, max_per_page))
+
+    total = ordered_query.count()
+    pages = ((total + per_page - 1) // per_page) if total else 0
+    items = ordered_query.offset((page - 1) * per_page).limit(per_page).all()
+    meta = {
+        "page": page,
+        "per_page": per_page,
+        "total": total,
+        "pages": pages,
+        "has_next": page < pages,
+        "has_prev": page > 1 and pages > 0,
+        "sort_by": sort_by,
+        "order": order,
+    }
+    return items, meta
+
+
 def _get_session_store() -> SessionStore:
     store = current_app.extensions.get("session_store")
     if store is None:
