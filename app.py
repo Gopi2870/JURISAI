@@ -21,6 +21,7 @@ from werkzeug.exceptions import HTTPException
 
 import config
 from auth import hash_password
+from logging_config import configure_logging
 from models import User, db
 from routes.admin import admin_bp
 from routes.assistant import assistant_bp
@@ -45,6 +46,8 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     app.config.from_object(cfg_cls)
     if config_overrides:
         app.config.update(config_overrides)
+
+    configure_logging(app)
 
     app.config.setdefault("SQLALCHEMY_DATABASE_URI", config.DATABASE_URL)
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
