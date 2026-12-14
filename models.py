@@ -48,6 +48,7 @@ class User(db.Model):
             "full_name": self.full_name,
             "role": self.role,
             "provider": self.provider,
+            "is_active": bool(self.is_active),
             "is_verified": self.is_verified,
             "avatar_url": self.avatar_url,
             "created_at": self.created_at.isoformat() if self.created_at else None,

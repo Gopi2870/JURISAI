@@ -46,3 +46,8 @@ LEGAL_DOMAINS = [
 URGENCY_LEVELS = ["high", "medium", "low"]
 
 USER_ROLES = ["citizen", "lawyer", "admin"]
+PUBLIC_SIGNUP_ROLES = ["citizen", "lawyer"]
+
+# Security / Debug flags
+APP_ENV = os.getenv("APP_ENV", "production").lower()
+EXPOSE_DEV_OTP = os.getenv("EXPOSE_DEV_OTP", "false").lower() in ("1", "true", "yes")
