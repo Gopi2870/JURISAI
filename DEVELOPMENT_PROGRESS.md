@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 42
-- **PRs Merged:** 42
+- **PRs Created:** 43
+- **PRs Merged:** 43
 - **Current Phase:** Phase 5 — Security and authentication (PR 41–50)
 
 ## PR Log
@@ -54,3 +54,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 40 | 4 | Add /api/v1 versioned routing middleware and contract tests | `api/pr-040-v1-versioning-and-contract-tests` | `92ada1d` | https://github.com/Gopi2870/JURISAI/pull/40 | 86 passed | Pass | Merged | +84/-2 |
 | 41 | 5 | Enforce JWT claims, logout token revocation, and prod key check | `sec/pr-041-jwt-claims-and-token-revocation` | `23abebb` | https://github.com/Gopi2870/JURISAI/pull/41 | 88 passed | Pass | Merged | +162/-11 |
 | 42 | 5 | Add refresh token rotation and dual-token logout revocation | `sec/pr-042-refresh-tokens-and-rotation` | `38c341f` | https://github.com/Gopi2870/JURISAI/pull/42 | 89 passed | Pass | Merged | +136/-11 |
+| 43 | 5 | Add account lockout on failed logins and OTP attempt limits | `sec/pr-043-account-lockout-and-otp-limits` | `92b1831` | https://github.com/Gopi2870/JURISAI/pull/43 | 91 passed | Pass | Merged | +130/-6 |
