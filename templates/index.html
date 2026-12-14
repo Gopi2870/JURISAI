@@ -218,6 +218,12 @@
           </div>
           <div class="chat-wrap">
             <div class="chat-area" id="chat-area"></div>
+            <div class="quick-replies" id="chat-quick-replies" style="display:none">
+              <button type="button" class="quick-chip" onclick="sendQuickReply('Demand Letter')">&#128196; Demand Letter</button>
+              <button type="button" class="quick-chip" onclick="sendQuickReply('Cease &amp; Desist Letter')">&#9995; Cease &amp; Desist</button>
+              <button type="button" class="quick-chip" onclick="sendQuickReply('Employment Grievance Letter')">&#128221; Grievance Letter</button>
+              <button type="button" class="quick-chip" onclick="sendQuickReply('no')">Skip Document</button>
+            </div>
             <div class="chat-input-bar">
               <textarea id="chat-input" placeholder="Type your message…" rows="1"></textarea>
               <button class="btn btn-primary" id="chat-send-btn" onclick="sendChatMessage()">Send</button>

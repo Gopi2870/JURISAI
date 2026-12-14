@@ -160,7 +160,19 @@ function resetConsultation() {
   document.querySelectorAll('.urgency-opt').forEach(u=>{u.classList.remove('selected'); if(u.classList.contains('medium'))u.classList.add('selected');});
   document.getElementById('chat-area').innerHTML = '';
   document.getElementById('cf-err').style.display = 'none';
+  updateQuickReplies('intake');
   setProgressStep('intake');
+}
+
+function updateQuickReplies(stage) {
+  const qr = document.getElementById('chat-quick-replies');
+  if (qr) qr.style.display = stage === 'document_choice' ? 'flex' : 'none';
+}
+
+async function sendQuickReply(text) {
+  if (!_activeCaseId) return;
+  updateQuickReplies('processing');
+  await sendChatRaw(text);
 }
 
 function setProgressStep(stage) {
@@ -212,6 +224,7 @@ async function sendChatRaw(text) {
     typing.remove();
     appendMsg(chatArea,'assistant', r.reply);
     setProgressStep(r.stage);
+    updateQuickReplies(r.stage);
 
     if (r.complete && r.outputs) {
       showConsultReport(r.outputs);
@@ -374,6 +387,7 @@ async function openCase(id) {
     hideLoading();
     const c = res.case;
     setProgressStep(c.stage || 'intake');
+    updateQuickReplies(c.stage || 'intake');
     appendMsg(chatArea, 'sys-msg', `Case: "${c.title}" · ${capitalize(c.case_type)} · ${urgencyLabel(c.urgency)}`);
     (c.chat_history || []).forEach(m => {
       if (m.role === 'user' || m.role === 'assistant') {
