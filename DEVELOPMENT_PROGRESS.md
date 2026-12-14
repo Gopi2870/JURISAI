@@ -4,9 +4,9 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 79
-- **PRs Merged:** 79
-- **Current Phase:** Phase 8 — AI and intelligent features (PR 71–80)
+- **PRs Created:** 80
+- **PRs Merged:** 80
+- **Current Phase:** Phase 9 — Testing and performance (PR 81–90)
 
 ## PR Log
 
@@ -91,3 +91,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 77 | 8 | Add multi-agent explainability trace and confidence metrics | `ai/pr-077-multi-agent-explainability-trace` | `0017d48` | https://github.com/Gopi2870/JURISAI/pull/77 | 144 passed | Pass | Merged | +203/-2 |
 | 78 | 8 | Add SSE streaming responses for case and assistant chats | `ai/pr-078-sse-streaming-chat` | `e236bfe` | https://github.com/Gopi2870/JURISAI/pull/78 | 146 passed | Pass | Merged | +206/-11 |
 | 79 | 8 | Add contract playbook benchmarking agent and endpoint | `ai/pr-079-contract-playbook-benchmarking` | `c9d273f` | https://github.com/Gopi2870/JURISAI/pull/79 | 148 passed | Pass | Merged | +265/-2 |
+| 80 | 8 | Add Phase 8 AI evaluation and golden benchmark regression suite | `test/pr-080-ai-evaluation-benchmarks` | `f70ee3a` | https://github.com/Gopi2870/JURISAI/pull/80 | 150 passed | Pass | Merged | +112/-2 |
