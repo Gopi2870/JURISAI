@@ -11,7 +11,12 @@ filterwarnings = [
 source = ["."]
 omit = [
     "tests/*",
+    "migrations/*",
     "__pycache__/*",
     ".venv/*",
     "venv/*",
 ]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
