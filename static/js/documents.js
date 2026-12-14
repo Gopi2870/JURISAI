@@ -26,7 +26,8 @@ function renderDocuments(docs) {
       ${d.has_analysis?`<span class="tag tag-green">Analysed</span>`:`<span class="tag tag-gray">Raw</span>`}
       <div class="doc-actions">
         <button class="btn btn-ghost btn-sm" onclick="analyseDoc('${d.id}',this)">Analyse</button>
-        ${d.doc_category==='contract'||d.doc_category==='agreement'?`<button class="btn btn-ghost btn-sm" onclick="reviewContract('${d.id}')">Review</button>`:''}
+        ${d.doc_category==='contract'||d.doc_category==='agreement'?`<button class="btn btn-ghost btn-sm" onclick="openDocModal('contract','${d.id}')">Review</button>`:''}
+        <button class="btn btn-ghost btn-sm" onclick="openDocModal('compliance','${d.id}')">Compliance</button>
         <button class="btn btn-danger btn-sm" onclick="deleteDoc('${d.id}')">&#128465;</button>
       </div>
     </div>
@@ -51,11 +52,38 @@ function renderDocAnalysis(analysis) {
     analysis.clauses.forEach(c=>{
       const ct = c.risk_level==='high'?'tag-red':c.risk_level==='medium'?'tag-warn':'tag-green';
       html+=`<div style="display:flex;gap:8px;margin-bottom:6px;font-size:12px">
-        <span class="tag ${ct}" style="flex-shrink:0">${c.risk_level}</span>
+        <span class="tag ${ct}" style="flex-shrink:0">${esc(c.risk_level)}</span>
         <span><strong>${esc(c.name)}</strong> — ${esc(c.explanation||c.text||'')}</span>
       </div>`;
     });
     html += `</div>`;
+  }
+  if (analysis.contract_review) {
+    const cr = analysis.contract_review;
+    html += `<div class="card" style="margin:6px 0 10px;padding:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <strong>Contract Review</strong>
+        <span class="tag tag-blue">${capitalize(cr.overall_assessment||'unknown')} (${cr.fairness_score??0}/100)</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${esc(cr.negotiation_summary||'')}</div>
+      ${(cr.risky_clauses||[]).map(rc=>{
+        const st = rc.severity==='critical'||rc.severity==='high'?'tag-red':rc.severity==='medium'?'tag-warn':'tag-green';
+        return `<div style="font-size:12px;margin-bottom:6px"><span class="tag ${st}">${esc(rc.severity||'medium')}</span> <strong>${esc(rc.clause_type||'')}</strong>: ${esc(rc.risk_explanation||'')} <em>(${esc(rc.recommendation||'')})</em></div>`;
+      }).join('')}
+    </div>`;
+  }
+  if (analysis.compliance) {
+    const comp = analysis.compliance;
+    html += `<div class="card" style="margin:6px 0 10px;padding:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <strong>Document Compliance</strong>
+        <span class="tag tag-purple">${capitalize(comp.overall_status||'unknown')} (${comp.compliance_score??0}/100)</span>
+      </div>
+      ${(comp.checks||[]).map(ch=>{
+        const cls = ch.status==='PASS'?'ci-pass':ch.status==='FAIL'?'ci-fail':'ci-warn';
+        return `<div class="compliance-item"><span class="ci-status ${cls}">${esc(ch.status)}</span><div><div style="font-size:12px;font-weight:600">${esc(ch.requirement)}</div><div style="font-size:11px;color:var(--muted)">${esc(ch.explanation||'')}</div></div></div>`;
+      }).join('')}
+    </div>`;
   }
   return html;
 }
@@ -101,21 +129,46 @@ async function analyseDoc(id, btn) {
   } catch(e) { hideLoading(); showToast('Analysis failed: '+e.message,'error'); }
 }
 
-async function reviewContract(id) {
-  const party = prompt('Your role in this contract? (employee / employer / buyer / seller / tenant / landlord)', 'employee') || 'employee';
-  const juris = prompt('Jurisdiction? (e.g. UK, US, India)', 'unspecified') || 'unspecified';
-  showLoading('Reviewing contract for risky clauses…');
-  try {
-    const r = await apiFetch(`/documents/${id}/contract-review`,'POST',{party_role:party,jurisdiction:juris});
-    hideLoading();
-    const cr = r.contract_review;
-    let msg = `Contract Review — ${capitalize(cr.overall_assessment||'unknown')} (Fairness: ${cr.fairness_score}/100)\n\n`;
-    if (cr.risky_clauses?.length) {
-      msg += cr.risky_clauses.map(c=>`[${c.severity?.toUpperCase()}] ${c.clause_type}\n→ ${c.risk_explanation}\n✏️ ${c.recommendation}`).join('\n\n');
-    }
-    showToast('Contract review complete — see document details','success');
-    loadDocuments();
-  } catch(e) { hideLoading(); showToast('Review failed: '+e.message,'error'); }
+let _docModalState = { mode: 'contract', docId: null };
+
+function openDocModal(mode, docId) {
+  _docModalState = { mode, docId };
+  document.getElementById('doc-modal-title').textContent =
+    mode === 'contract' ? 'Contract Risk Review' : 'Document Compliance Check';
+  document.getElementById('doc-modal-contract-fields').style.display = mode === 'contract' ? 'block' : 'none';
+  document.getElementById('doc-modal-compliance-fields').style.display = mode === 'compliance' ? 'block' : 'none';
+  document.getElementById('doc-action-modal').classList.add('show');
+}
+
+function closeDocModal() {
+  document.getElementById('doc-action-modal').classList.remove('show');
+}
+
+async function submitDocModal() {
+  const { mode, docId } = _docModalState;
+  if (!docId) return;
+  const juris = document.getElementById('dm-jurisdiction').value.trim() || 'unspecified';
+  closeDocModal();
+  if (mode === 'contract') {
+    const party = document.getElementById('dm-party-role').value;
+    showLoading('Reviewing contract for risky clauses…');
+    try {
+      await apiFetch(`/documents/${docId}/contract-review`, 'POST', { party_role: party, jurisdiction: juris });
+      hideLoading();
+      showToast('Contract review complete!', 'success');
+      loadDocuments();
+    } catch (e) { hideLoading(); showToast('Review failed: ' + e.message, 'error'); }
+  } else {
+    const domain = document.getElementById('dm-domain').value;
+    const scenario = document.getElementById('dm-scenario').value.trim() || 'Document compliance review';
+    showLoading('Running compliance audit…');
+    try {
+      await apiFetch(`/documents/${docId}/compliance`, 'POST', { domain, jurisdiction: juris, scenario });
+      hideLoading();
+      showToast('Compliance check complete!', 'success');
+      loadDocuments();
+    } catch (e) { hideLoading(); showToast('Compliance failed: ' + e.message, 'error'); }
+  }
 }
 
 async function deleteDoc(id) {

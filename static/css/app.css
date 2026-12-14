@@ -207,6 +207,10 @@ tr:hover td{background:var(--bg)}
 /* ── Loading overlay ─────────────────────────── */
 .loading-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:999;display:none}
 .loading-overlay.show{display:flex}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:950;padding:16px}
+.modal-backdrop.show{display:flex}
+.modal-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .loading-card{background:var(--surface);border-radius:10px;padding:28px 36px;text-align:center;border:1px solid var(--border)}
 .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 14px}
 @keyframes spin{to{transform:rotate(360deg)}}

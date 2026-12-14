@@ -473,6 +473,40 @@
   <div class="made-footer">Made with IBM Bob &bull; AI Legal Aid System &bull; IBM WatsonX granite-4-h-small</div>
 </div><!-- /app-shell -->
 
+<!-- Document Action Modal (Contract Review / Compliance Check) -->
+<div class="modal-backdrop" id="doc-action-modal" role="dialog" aria-modal="true" aria-labelledby="doc-modal-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="card-title" id="doc-modal-title">Document Review</div>
+      <button type="button" class="tb-icon-btn" onclick="closeDocModal()" aria-label="Close modal">&#10005;</button>
+    </div>
+    <div id="doc-modal-contract-fields">
+      <div class="form-row"><label>Your Role in Contract</label>
+        <select id="dm-party-role">
+          <option value="employee">Employee</option><option value="employer">Employer</option>
+          <option value="buyer">Buyer</option><option value="seller">Seller</option>
+          <option value="tenant">Tenant</option><option value="landlord">Landlord</option>
+        </select>
+      </div>
+    </div>
+    <div id="doc-modal-compliance-fields" style="display:none">
+      <div class="form-row"><label>Legal Domain</label>
+        <select id="dm-domain">
+          <option value="employment">Employment</option><option value="consumer">Consumer</option>
+          <option value="housing">Housing</option><option value="business">Business</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Review Scenario</label><input type="text" id="dm-scenario" value="Document compliance review"/></div>
+    </div>
+    <div class="form-row"><label>Jurisdiction</label><input type="text" id="dm-jurisdiction" placeholder="e.g. UK, US, India" value="unspecified"/></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button type="button" class="btn btn-ghost" onclick="closeDocModal()">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="submitDocModal()">Run Analysis</button>
+    </div>
+  </div>
+</div>
+
 <!-- Loading overlay -->
 <div class="loading-overlay" id="loading-overlay">
   <div class="loading-card">
