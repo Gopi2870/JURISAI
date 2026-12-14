@@ -36,6 +36,7 @@ from routes.health import health_bp
 from routes.helpers import InvalidJSONError
 from routes.knowledge import knowledge_bp
 from routes.reports import reports_bp
+from routes.research import research_bp
 from services.rate_limiter import register_rate_limiter
 from services.security_headers import register_security_headers
 from services.session_store import SessionStore
@@ -102,6 +103,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         reports_bp,
         assistant_bp,
         knowledge_bp,
+        research_bp,
         admin_bp,
     ):
         app.register_blueprint(bp)
