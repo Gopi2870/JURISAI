@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 93
-- **PRs Merged:** 93
+- **PRs Created:** 94
+- **PRs Merged:** 94
 - **Current Phase:** Phase 10 — DevOps and production readiness (PR 91–100)
 
 ## PR Log
@@ -105,3 +105,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 91 | 10 | Add production WSGI and Gunicorn entrypoints | `devops/pr-091-wsgi-gunicorn-entrypoints` | `fc01bc9` | https://github.com/Gopi2870/JURISAI/pull/91 | 170 passed | Pass | Merged | +78/-3 |
 | 92 | 10 | Add multi-stage non-root Dockerfile and .dockerignore | `devops/pr-092-dockerfile-multi-stage` | `5fce3c6` | https://github.com/Gopi2870/JURISAI/pull/92 | 171 passed | Pass | Merged | +85/-2 |
 | 93 | 10 | Add Docker Compose stack and Nginx reverse proxy | `devops/pr-093-docker-compose-nginx` | `a057112` | https://github.com/Gopi2870/JURISAI/pull/93 | 172 passed | Pass | Merged | +111/-2 |
+| 94 | 10 | Add Kubernetes liveness and readiness health probes | `devops/pr-094-health-live-ready-probes` | `8a265f4` | https://github.com/Gopi2870/JURISAI/pull/94 | 173 passed | Pass | Merged | +81/-3 |
