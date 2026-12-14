@@ -1,0 +1,181 @@
+"""Authentication routes Blueprint (/api/auth/*)."""
+
+from datetime import datetime, timezone
+from flask import Blueprint, current_app, g, jsonify
+
+import config
+from auth import (
+    check_password,
+    create_token,
+    generate_otp,
+    hash_password,
+    is_valid_email,
+    login_required,
+    verify_otp,
+)
+from models import User, db
+from routes.helpers import get_json_body, notify_user
+
+auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
+
+
+@auth_bp.route("/signup", methods=["POST"])
+def signup():
+    data = get_json_body()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password", "")
+    full_name = (data.get("full_name") or "").strip()
+    role = (data.get("role") or "citizen").strip().lower()
+
+    if not email or not password or not full_name:
+        return jsonify({"error": "email, password, and full_name are required"}), 400
+    if not is_valid_email(email):
+        return jsonify({"error": "Invalid email address"}), 400
+    if len(password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters"}), 400
+    if role == "admin":
+        return jsonify({"error": "Admin accounts cannot be self-registered"}), 403
+    if role not in config.PUBLIC_SIGNUP_ROLES:
+        return jsonify({"error": f"Invalid role. Allowed roles: {', '.join(config.PUBLIC_SIGNUP_ROLES)}"}), 400
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "An account with this email already exists"}), 409
+
+    user = User(
+        email=email,
+        password_hash=hash_password(password),
+        full_name=full_name,
+        role=role,
+        is_verified=True,
+    )
+    db.session.add(user)
+    db.session.commit()
+
+    notify_user(
+        user.id,
+        "Welcome to Legal Aid AI! 🎉",
+        "Your account has been created. Start your first consultation today.",
+        "success",
+    )
+
+    token = create_token(user.id, user.role)
+    return jsonify({"token": token, "user": user.to_dict()}), 201
+
+
+@auth_bp.route("/login", methods=["POST"])
+def login():
+    data = get_json_body()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password", "")
+
+    if not email or not password:
+        return jsonify({"error": "email and password required"}), 400
+
+    user = User.query.filter_by(email=email, provider="local").first()
+    if not user or not user.password_hash:
+        return jsonify({"error": "Invalid email or password"}), 401
+    if not check_password(password, user.password_hash):
+        return jsonify({"error": "Invalid email or password"}), 401
+    if not user.is_active:
+        return jsonify({"error": "Account is disabled"}), 403
+
+    user.last_login = datetime.now(timezone.utc)
+    db.session.commit()
+
+    token = create_token(user.id, user.role)
+    return jsonify({"token": token, "user": user.to_dict()})
+
+
+@auth_bp.route("/google", methods=["POST"])
+def google_login():
+    """Google OAuth — verify ID token from frontend."""
+    data = get_json_body()
+    id_token = data.get("id_token", "")
+    if not id_token:
+        return jsonify({"error": "id_token required"}), 400
+
+    try:
+        import requests as req
+
+        r = req.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": id_token}, timeout=10)
+        r.raise_for_status()
+        gdata = r.json()
+        if config.GOOGLE_CLIENT_ID and gdata.get("aud") != config.GOOGLE_CLIENT_ID:
+            return jsonify({"error": "Token audience mismatch"}), 401
+        google_id = gdata["sub"]
+        email = gdata.get("email", "").lower()
+        full_name = gdata.get("name", email)
+        avatar = gdata.get("picture", "")
+    except Exception as exc:
+        return jsonify({"error": f"Google token verification failed: {exc}"}), 401
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        user = User(
+            email=email,
+            full_name=full_name,
+            provider="google",
+            provider_id=google_id,
+            avatar_url=avatar,
+            is_verified=True,
+        )
+        db.session.add(user)
+        db.session.commit()
+        notify_user(user.id, "Welcome!", "Sign in with Google successful.", "success")
+    else:
+        user.last_login = datetime.now(timezone.utc)
+        db.session.commit()
+
+    token = create_token(user.id, user.role)
+    return jsonify({"token": token, "user": user.to_dict()})
+
+
+@auth_bp.route("/forgot-password", methods=["POST"])
+def forgot_password():
+    data = get_json_body()
+    email = (data.get("email") or "").strip().lower()
+    if not email:
+        return jsonify({"error": "email required"}), 400
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return jsonify({"message": "If that email exists, an OTP has been sent."}), 200
+
+    otp = generate_otp(user.id, "password_reset")
+    if config.EXPOSE_DEV_OTP or current_app.config.get("EXPOSE_DEV_OTP"):
+        return jsonify({
+            "message": "OTP generated (development mode).",
+            "otp": otp,
+            "user_id": user.id,
+        })
+    return jsonify({"message": "If that email exists, an OTP has been sent."}), 200
+
+
+@auth_bp.route("/reset-password", methods=["POST"])
+def reset_password():
+    data = get_json_body()
+    user_id = data.get("user_id", "")
+    email = (data.get("email") or "").strip().lower()
+    otp_code = data.get("otp", "")
+    new_password = data.get("new_password", "")
+
+    if not otp_code or not new_password or (not user_id and not email):
+        return jsonify({"error": "email (or user_id), otp, and new_password required"}), 400
+    if len(new_password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters"}), 400
+
+    user = db.session.get(User, user_id) if user_id else User.query.filter_by(email=email).first()
+    if not user:
+        return jsonify({"error": "Invalid or expired OTP"}), 400
+
+    if not verify_otp(user.id, otp_code, "password_reset"):
+        return jsonify({"error": "Invalid or expired OTP"}), 400
+
+    user.password_hash = hash_password(new_password)
+    db.session.commit()
+    return jsonify({"message": "Password reset successful."})
+
+
+@auth_bp.route("/me", methods=["GET"])
+@login_required
+def me():
+    return jsonify({"user": g.current_user.to_dict()})

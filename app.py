@@ -21,23 +21,18 @@ from datetime import datetime, timezone
 
 from flask import Flask, request, jsonify, send_from_directory, g
 from flask_cors import CORS
-from werkzeug.exceptions import BadRequest, HTTPException
+from werkzeug.exceptions import HTTPException
 
 import config
-from models import db, User, Case, Document, Report, Notification, KnowledgeDoc
-from auth import (
-    hash_password, check_password,
-    create_token, login_required, role_required,
-    generate_otp, verify_otp, is_valid_email,
-)
+from models import db, User, Case, Document, Report, KnowledgeDoc
+from auth import hash_password, login_required, role_required
 from orchestrator import LegalAidOrchestrator
+from routes.auth import auth_bp
+from routes.dashboard import dashboard_bp
+from routes.helpers import InvalidJSONError, get_json_body, notify_user
 from watsonx_client import WatsonXError
 
 logger = logging.getLogger(__name__)
-
-
-class InvalidJSONError(BadRequest):
-    """Raised when a request body contains malformed or non-object JSON."""
 
 # ── App factory ───────────────────────────────────────────────────────────────
 
@@ -70,6 +65,9 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         _ensure_schema_columns()
         _seed_admin()          # already inside app_context — no need to re-enter
 
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(dashboard_bp)
+
     # In-memory active session orchestrators
     _sessions: dict[str, LegalAidOrchestrator] = {}
     _lock = threading.Lock()
@@ -87,23 +85,10 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
             _sessions[sid] = orch
 
     def _notify(user_id, title, message, notif_type="info", link=None):
-        n = Notification(user_id=user_id, title=title, message=message,
-                         notif_type=notif_type, link=link)
-        db.session.add(n)
-        db.session.commit()
+        notify_user(user_id, title, message, notif_type=notif_type, link=link)
 
     def _get_json_body() -> dict:
-        if not request.data or not request.data.strip():
-            return {}
-        try:
-            payload = request.get_json(force=True)
-        except BadRequest as exc:
-            raise InvalidJSONError("Invalid JSON body") from exc
-        if payload is None:
-            return {}
-        if not isinstance(payload, dict):
-            raise InvalidJSONError("JSON object expected")
-        return payload
+        return get_json_body()
 
     @app.errorhandler(InvalidJSONError)
     def handle_invalid_json(exc):
@@ -134,214 +119,6 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     @app.route("/api/health")
     def health():
         return jsonify({"status": "ok", "active_sessions": len(_sessions)})
-
-    # ─────────────────────────────────────────────────────────────────
-    # AUTH ROUTES
-    # ─────────────────────────────────────────────────────────────────
-
-    @app.route("/api/auth/signup", methods=["POST"])
-    def signup():
-        data = _get_json_body()
-        email     = (data.get("email") or "").strip().lower()
-        password  = data.get("password", "")
-        full_name = (data.get("full_name") or "").strip()
-        role = (data.get("role") or "citizen").strip().lower()
-
-        if not email or not password or not full_name:
-            return jsonify({"error": "email, password, and full_name are required"}), 400
-        if not is_valid_email(email):
-            return jsonify({"error": "Invalid email address"}), 400
-        if len(password) < 8:
-            return jsonify({"error": "Password must be at least 8 characters"}), 400
-        if role == "admin":
-            return jsonify({"error": "Admin accounts cannot be self-registered"}), 403
-        if role not in config.PUBLIC_SIGNUP_ROLES:
-            return jsonify({"error": f"Invalid role. Allowed roles: {', '.join(config.PUBLIC_SIGNUP_ROLES)}"}), 400
-        if User.query.filter_by(email=email).first():
-            return jsonify({"error": "An account with this email already exists"}), 409
-
-        user = User(
-            email=email,
-            password_hash=hash_password(password),
-            full_name=full_name,
-            role=role,
-            is_verified=True,   # skip email verification for now
-        )
-        db.session.add(user)
-        db.session.commit()
-
-        _notify(user.id, "Welcome to Legal Aid AI! 🎉",
-                "Your account has been created. Start your first consultation today.", "success")
-
-        token = create_token(user.id, user.role)
-        return jsonify({"token": token, "user": user.to_dict()}), 201
-
-
-    @app.route("/api/auth/login", methods=["POST"])
-    def login():
-        data     = _get_json_body()
-        email    = (data.get("email") or "").strip().lower()
-        password = data.get("password", "")
-
-        if not email or not password:
-            return jsonify({"error": "email and password required"}), 400
-
-        user = User.query.filter_by(email=email, provider="local").first()
-        if not user or not user.password_hash:
-            return jsonify({"error": "Invalid email or password"}), 401
-        if not check_password(password, user.password_hash):
-            return jsonify({"error": "Invalid email or password"}), 401
-        if not user.is_active:
-            return jsonify({"error": "Account is disabled"}), 403
-
-        user.last_login = datetime.now(timezone.utc)
-        db.session.commit()
-
-        token = create_token(user.id, user.role)
-        return jsonify({"token": token, "user": user.to_dict()})
-
-
-    @app.route("/api/auth/google", methods=["POST"])
-    def google_login():
-        """Google OAuth — verify ID token from frontend."""
-        data     = _get_json_body()
-        id_token = data.get("id_token", "")
-        if not id_token:
-            return jsonify({"error": "id_token required"}), 400
-
-        # Verify with Google
-        try:
-            import requests as req
-            r = req.get(f"https://oauth2.googleapis.com/tokeninfo?id_token={id_token}", timeout=10)
-            r.raise_for_status()
-            gdata = r.json()
-            if gdata.get("aud") != config.GOOGLE_CLIENT_ID and config.GOOGLE_CLIENT_ID:
-                return jsonify({"error": "Token audience mismatch"}), 401
-            google_id = gdata["sub"]
-            email     = gdata.get("email", "").lower()
-            full_name = gdata.get("name", email)
-            avatar    = gdata.get("picture", "")
-        except Exception as exc:
-            return jsonify({"error": f"Google token verification failed: {exc}"}), 401
-
-        user = User.query.filter_by(email=email).first()
-        if not user:
-            user = User(
-                email=email, full_name=full_name,
-                provider="google", provider_id=google_id,
-                avatar_url=avatar, is_verified=True,
-            )
-            db.session.add(user)
-            db.session.commit()
-            _notify(user.id, "Welcome!", "Sign in with Google successful.", "success")
-        else:
-            user.last_login = datetime.now(timezone.utc)
-            db.session.commit()
-
-        token = create_token(user.id, user.role)
-        return jsonify({"token": token, "user": user.to_dict()})
-
-
-    @app.route("/api/auth/forgot-password", methods=["POST"])
-    def forgot_password():
-        data  = _get_json_body()
-        email = (data.get("email") or "").strip().lower()
-        if not email:
-            return jsonify({"error": "email required"}), 400
-
-        user = User.query.filter_by(email=email).first()
-        if not user:
-            # Don't reveal if email exists
-            return jsonify({"message": "If that email exists, an OTP has been sent."}), 200
-
-        otp = generate_otp(user.id, "password_reset")
-        if config.EXPOSE_DEV_OTP or app.config.get("EXPOSE_DEV_OTP"):
-            return jsonify({
-                "message": "OTP generated (development mode).",
-                "otp": otp,
-                "user_id": user.id,
-            })
-        return jsonify({"message": "If that email exists, an OTP has been sent."}), 200
-
-
-    @app.route("/api/auth/reset-password", methods=["POST"])
-    def reset_password():
-        data         = _get_json_body()
-        user_id      = data.get("user_id", "")
-        email        = (data.get("email") or "").strip().lower()
-        otp_code     = data.get("otp", "")
-        new_password = data.get("new_password", "")
-
-        if not otp_code or not new_password or (not user_id and not email):
-            return jsonify({"error": "email (or user_id), otp, and new_password required"}), 400
-        if len(new_password) < 8:
-            return jsonify({"error": "Password must be at least 8 characters"}), 400
-
-        user = db.session.get(User, user_id) if user_id else User.query.filter_by(email=email).first()
-        if not user:
-            return jsonify({"error": "Invalid or expired OTP"}), 400
-
-        if not verify_otp(user.id, otp_code, "password_reset"):
-            return jsonify({"error": "Invalid or expired OTP"}), 400
-
-        user.password_hash = hash_password(new_password)
-        db.session.commit()
-        return jsonify({"message": "Password reset successful."})
-
-
-    @app.route("/api/auth/me", methods=["GET"])
-    @login_required
-    def me():
-        return jsonify({"user": g.current_user.to_dict()})
-
-
-    # ─────────────────────────────────────────────────────────────────
-    # DASHBOARD
-    # ─────────────────────────────────────────────────────────────────
-
-    @app.route("/api/dashboard", methods=["GET"])
-    @login_required
-    def dashboard():
-        uid = g.current_user.id
-
-        recent_cases  = Case.query.filter_by(user_id=uid).order_by(Case.updated_at.desc()).limit(5).all()
-        pending_cases = Case.query.filter_by(user_id=uid, status="active").count()
-        total_docs    = Document.query.filter_by(user_id=uid).count()
-        total_reports = Report.query.filter_by(user_id=uid).count()
-        unread_notifs = Notification.query.filter_by(user_id=uid, is_read=False).count()
-        notifications = Notification.query.filter_by(user_id=uid).order_by(
-            Notification.created_at.desc()).limit(10).all()
-
-        return jsonify({
-            "stats": {
-                "recent_cases":    len(recent_cases),
-                "pending_cases":   pending_cases,
-                "total_documents": total_docs,
-                "total_reports":   total_reports,
-                "unread_notifications": unread_notifs,
-            },
-            "recent_cases":  [c.to_dict() for c in recent_cases],
-            "notifications": [n.to_dict() for n in notifications],
-        })
-
-
-    @app.route("/api/notifications/<notif_id>/read", methods=["PATCH"])
-    @login_required
-    def mark_notification_read(notif_id):
-        n = Notification.query.filter_by(id=notif_id, user_id=g.current_user.id).first_or_404()
-        n.is_read = True
-        db.session.commit()
-        return jsonify({"ok": True})
-
-    @app.route("/api/notifications/read-all", methods=["POST"])
-    @login_required
-    def mark_all_read():
-        # synchronize_session=False is required for bulk UPDATE in SQLAlchemy 2.x
-        Notification.query.filter_by(
-            user_id=g.current_user.id, is_read=False
-        ).update({"is_read": True}, synchronize_session=False)
-        db.session.commit()
-        return jsonify({"ok": True})
 
     # ─────────────────────────────────────────────────────────────────
     # CASES (Consultations)
