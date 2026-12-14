@@ -10,6 +10,35 @@ from routes.helpers import get_session_orch, notify_user, set_session_orch
 from services.storage_service import resolve_safe_path
 
 
+def build_case_documents_context(case: Case, max_chars: int = 3000) -> str:
+    """Build a concise, bounded evidence digest from all documents linked to *case*."""
+    docs = case.documents.all()
+    if not docs:
+        return ""
+    sections: list[str] = []
+    remaining = max_chars
+    for doc in docs:
+        snippet = ""
+        if doc.analysis:
+            try:
+                parsed = json.loads(doc.analysis)
+                if isinstance(parsed, dict) and parsed.get("summary"):
+                    snippet = f"Summary: {parsed['summary']}"
+            except (TypeError, ValueError):
+                pass
+        if not snippet and doc.extracted_text:
+            snippet = doc.extracted_text.strip()
+        if not snippet:
+            continue
+        per_doc_limit = min(900, remaining)
+        if per_doc_limit <= 0:
+            break
+        block = f"- [{doc.doc_category}] {doc.original_name}: {snippet[:per_doc_limit]}"
+        sections.append(block)
+        remaining -= len(block) + 1
+    return "\n".join(sections)
+
+
 def get_or_restore_orchestrator(case: Case, app) -> LegalAidOrchestrator:
     """Return an active orchestrator from the session store or rebuild it from DB state."""
     orch = get_session_orch(case.id)
@@ -22,13 +51,14 @@ def get_or_restore_orchestrator(case: Case, app) -> LegalAidOrchestrator:
                 "language": case.language or "English",
                 "urgency": case.urgency or "medium",
                 "description": case.description or "",
+                "document_context": build_case_documents_context(case),
                 "history": json.loads(case.chat_history) if case.chat_history else [],
                 "intake": json.loads(case.intake_data) if case.intake_data else None,
                 "research": case.research or "",
                 "advice": case.advice or "",
                 "document": case.document or "",
                 "compliance": json.loads(case.compliance) if case.compliance else None,
-                "stage": case.stage or "intake",
+                "stage": "intake" if case.stage in (None, "", "consultation_form") else case.stage,
             },
             app=app,
         )
@@ -39,6 +69,9 @@ def get_or_restore_orchestrator(case: Case, app) -> LegalAidOrchestrator:
 def process_case_message(case: Case, user_id: str, message: str, app) -> dict:
     """Execute one consultation turn (plus downstream analysis if triggered) and persist state."""
     orch = get_or_restore_orchestrator(case, app)
+    doc_ctx = build_case_documents_context(case)
+    if doc_ctx:
+        orch.document_context = doc_ctx
     result = orch.send(message)
 
     if result.get("trigger_analysis"):

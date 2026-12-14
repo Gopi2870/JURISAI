@@ -42,6 +42,7 @@ class LegalAidOrchestrator:
         self.language: str = "English"
         self.urgency: str = "medium"
         self.description: str = ""
+        self.document_context: str = ""
         # Flask app ref for RAG DB access
         self._app = None
 
@@ -79,18 +80,23 @@ class LegalAidOrchestrator:
         summary      = self.intake["summary"]
         domain       = self.intake.get("domain", self.case_type or "other")
         jurisdiction = f"{self.country}, {self.state}".strip(", ") or self.intake.get("jurisdiction", "unspecified")
+        enriched_summary = summary
+        if self.document_context:
+            enriched_summary = f"{summary}\n\n[Attached Case Evidence]\n{self.document_context}"
 
         # Stage: Research (RAG-enhanced)
         self.stage    = "research"
-        self.research = rag_agent.run(summary, jurisdiction, domain, self._app)
+        self.research = rag_agent.run(enriched_summary, jurisdiction, domain, self._app)
 
         # Stage: Advice
         self.stage = "advice"
-        self.advice = advice_agent.run(summary, self.research, domain, jurisdiction)
+        self.advice = advice_agent.run(enriched_summary, self.research, domain, jurisdiction)
 
         # Stage: Compliance check (auto, non-blocking)
         try:
-            self.compliance = compliance_agent.run(summary, jurisdiction, domain)
+            self.compliance = compliance_agent.run(
+                summary, jurisdiction, domain, document_text=self.document_context
+            )
         except Exception as exc:
             logger.exception("Compliance check failed during consultation analysis: %s", exc)
             self.compliance = None
@@ -128,6 +134,8 @@ class LegalAidOrchestrator:
             context_lines.append(f"Urgency: {self.urgency}")
         if self.description:
             context_lines.append(f"Initial description: {self.description}")
+        if self.document_context:
+            context_lines.append(f"Attached case documents:\n{self.document_context}")
 
         if not context_lines:
             return BASE
@@ -239,6 +247,7 @@ class LegalAidOrchestrator:
             "language":    self.language,
             "urgency":     self.urgency,
             "description": self.description,
+            "document_context": self.document_context,
         }
 
     @classmethod
@@ -262,4 +271,5 @@ class LegalAidOrchestrator:
         orch.advice = data.get("advice") or ""
         orch.document = data.get("document") or ""
         orch.compliance = data.get("compliance")
+        orch.document_context = data.get("document_context") or ""
         return orch
