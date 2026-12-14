@@ -18,6 +18,7 @@ import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_migrate import Migrate
+from sqlalchemy import event
 from werkzeug.exceptions import HTTPException
 
 import config
@@ -65,6 +66,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
 
     db.init_app(app)
     Migrate(app, db)
+    _configure_sqlite_pragmas(app)
 
     os.makedirs(upload_dir, exist_ok=True)
     os.makedirs(reports_dir, exist_ok=True)
@@ -110,6 +112,22 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         return "Internal server error", 500
 
     return app
+
+
+def _configure_sqlite_pragmas(app):
+    """Enable SQLite foreign-key enforcement and WAL journal mode for file DBs."""
+    uri = str(app.config.get("SQLALCHEMY_DATABASE_URI", ""))
+    if not uri.startswith("sqlite"):
+        return
+    is_memory = ":memory:" in uri
+    with app.app_context():
+        @event.listens_for(db.engine, "connect")
+        def _set_sqlite_pragmas(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            if not is_memory:
+                cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.close()
 
 
 def _ensure_schema_columns():
