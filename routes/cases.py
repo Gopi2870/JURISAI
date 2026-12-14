@@ -16,7 +16,8 @@ from routes.helpers import (
     pop_session_orch,
     set_session_orch,
 )
-from services.agent_pipeline import process_case_message
+from services.agent_pipeline import get_or_restore_orchestrator, process_case_message
+from services.case_workflow import next_stage_for, validate_stage_transition
 from services.safety_guard import sanitize_prompt_text
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 from watsonx_client import WatsonXError
@@ -130,11 +131,45 @@ def update_case(case_id):
         case.urgency = validate_choice(data["urgency"], config.URGENCY_LEVELS, "urgency")
     if "description" in data:
         case.description = (data["description"] or "").strip()
+    if "stage" in data:
+        case.stage = validate_stage_transition(case.stage, str(data["stage"] or ""))
 
     case.updated_at = datetime.now(timezone.utc)
     db.session.add(case)
     db.session.commit()
     return jsonify({"case": case.to_dict()})
+
+
+@cases_bp.route("/<case_id>/advance", methods=["POST"])
+@login_required
+def advance_case_stage(case_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    data = get_json_body()
+    previous_stage = case.stage or "consultation_form"
+    requested = data.get("target_stage")
+    if requested is not None:
+        target = validate_stage_transition(previous_stage, str(requested))
+    else:
+        nxt = next_stage_for(previous_stage)
+        if nxt is None:
+            raise ValidationError(
+                f"Case is already at terminal stage '{previous_stage}'",
+                code="INVALID_STAGE_TRANSITION",
+                field="stage",
+            )
+        target = validate_stage_transition(previous_stage, nxt)
+
+    case.stage = target
+    if target == "complete":
+        case.status = "complete"
+    case.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
+
+    orch = get_or_restore_orchestrator(case, current_app._get_current_object())
+    orch.stage = target
+    set_session_orch(case.id, orch)
+
+    return jsonify({"case": case.to_dict(), "previous_stage": previous_stage, "stage": target})
 
 
 @cases_bp.route("/<case_id>", methods=["DELETE"])
