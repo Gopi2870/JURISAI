@@ -7,6 +7,7 @@ from auth import login_required, role_required
 from models import AuditLog, Case, Document, KnowledgeDoc, Report, User, db
 from routes.helpers import active_session_count, get_json_body, paginate_and_sort
 from services.audit_service import record_audit_event
+from services.kb_seeder import seed_knowledge_base
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -149,6 +150,20 @@ def admin_update_knowledge(doc_id):
 
     db.session.commit()
     return jsonify({"doc": doc.to_dict(brief=False)})
+
+
+@admin_bp.route("/knowledge/seed", methods=["POST"])
+@login_required
+@role_required("admin")
+def admin_seed_knowledge():
+    result = seed_knowledge_base(added_by=g.current_user.id)
+    record_audit_event(
+        "admin.knowledge_seeded",
+        user_id=g.current_user.id,
+        resource_type="knowledge",
+        details=result,
+    )
+    return jsonify(result)
 
 
 @admin_bp.route("/knowledge/<doc_id>", methods=["DELETE"])
