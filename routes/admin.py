@@ -121,6 +121,28 @@ def admin_add_knowledge():
     return jsonify({"doc": doc.to_dict()}), 201
 
 
+@admin_bp.route("/knowledge/<doc_id>", methods=["PATCH"])
+@login_required
+@role_required("admin")
+def admin_update_knowledge(doc_id):
+    doc = db.session.get(KnowledgeDoc, doc_id)
+    if doc is None:
+        return jsonify({"error": "Knowledge document not found", "code": "HTTP_404"}), 404
+
+    data = get_json_body()
+    if "title" in data:
+        doc.title = require_non_empty_str(data, "title", max_len=255, message="title cannot be empty")
+    if "content" in data:
+        doc.content = require_non_empty_str(data, "content", max_len=100000, message="content cannot be empty")
+    for opt_field in ("domain", "jurisdiction", "doc_type", "source_url"):
+        if opt_field in data:
+            val = data[opt_field]
+            setattr(doc, opt_field, val.strip() if isinstance(val, str) and val.strip() else None)
+
+    db.session.commit()
+    return jsonify({"doc": doc.to_dict(brief=False)})
+
+
 @admin_bp.route("/knowledge/<doc_id>", methods=["DELETE"])
 @login_required
 @role_required("admin")

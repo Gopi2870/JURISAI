@@ -33,6 +33,7 @@ from routes.dashboard import dashboard_bp
 from routes.documents import documents_bp
 from routes.health import health_bp
 from routes.helpers import InvalidJSONError
+from routes.knowledge import knowledge_bp
 from routes.reports import reports_bp
 from services.session_store import SessionStore
 from utils.validators import ValidationError
@@ -91,6 +92,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         documents_bp,
         reports_bp,
         assistant_bp,
+        knowledge_bp,
         admin_bp,
     ):
         app.register_blueprint(bp)
