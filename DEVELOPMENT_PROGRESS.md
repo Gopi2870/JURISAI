@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 33
-- **PRs Merged:** 33
+- **PRs Created:** 34
+- **PRs Merged:** 34
 - **Current Phase:** Phase 4 — Database and API development (PR 31–40)
 
 ## PR Log
@@ -45,3 +45,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 31 | 4 | Initialize Flask-Migrate and Alembic schema migrations | `db/pr-031-alembic-migrations-and-schema-versioning` | `0e187d6` | https://github.com/Gopi2870/JURISAI/pull/31 | 70 passed | Pass | Merged | +367/-3 |
 | 32 | 4 | Add foreign-key/filter indexes and SQLite PRAGMA support | `db/pr-032-db-indexes-and-sqlite-pragmas` | `5404162` | https://github.com/Gopi2870/JURISAI/pull/32 | 72 passed | Pass | Merged | +166/-15 |
 | 33 | 4 | Add AuditLog and CaseNote models with Alembic migration | `db/pr-033-audit-log-and-case-note-models` | `dddd5c6` | https://github.com/Gopi2870/JURISAI/pull/33 | 74 passed | Pass | Merged | +219/-2 |
+| 34 | 4 | Add pagination and allow-listed sorting to list endpoints | `api/pr-034-pagination-and-sorting` | `d30f952` | https://github.com/Gopi2870/JURISAI/pull/34 | 76 passed | Pass | Merged | +192/-12 |

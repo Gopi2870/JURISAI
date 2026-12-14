@@ -35,6 +35,7 @@ from routes.health import health_bp
 from routes.helpers import InvalidJSONError
 from routes.reports import reports_bp
 from services.session_store import SessionStore
+from utils.validators import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -94,21 +95,25 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     ):
         app.register_blueprint(bp)
 
+    @app.errorhandler(ValidationError)
+    def handle_validation_error(exc):
+        return exc.to_response()
+
     @app.errorhandler(InvalidJSONError)
     def handle_invalid_json(exc):
-        return jsonify({"error": exc.description}), 400
+        return jsonify({"error": exc.description, "code": "INVALID_JSON"}), 400
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(exc):
         if request.path.startswith("/api/"):
-            return jsonify({"error": exc.description}), exc.code
+            return jsonify({"error": exc.description, "code": f"HTTP_{exc.code}"}), exc.code
         return exc
 
     @app.errorhandler(Exception)
     def handle_unexpected_error(exc):
         logger.exception("Unhandled error on %s %s: %s", request.method, request.path, exc)
         if request.path.startswith("/api/"):
-            return jsonify({"error": "Internal server error"}), 500
+            return jsonify({"error": "Internal server error", "code": "INTERNAL_ERROR"}), 500
         return "Internal server error", 500
 
     return app
