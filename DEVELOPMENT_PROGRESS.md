@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 92
-- **PRs Merged:** 92
+- **PRs Created:** 93
+- **PRs Merged:** 93
 - **Current Phase:** Phase 10 — DevOps and production readiness (PR 91–100)
 
 ## PR Log
@@ -104,3 +104,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 90 | 9 | Enforce 85% pytest coverage threshold across repo | `ci/pr-090-coverage-gate-enforcement` | `a14c5f2` | https://github.com/Gopi2870/JURISAI/pull/90 | 169 passed | Pass | Merged | +25/-3 |
 | 91 | 10 | Add production WSGI and Gunicorn entrypoints | `devops/pr-091-wsgi-gunicorn-entrypoints` | `fc01bc9` | https://github.com/Gopi2870/JURISAI/pull/91 | 170 passed | Pass | Merged | +78/-3 |
 | 92 | 10 | Add multi-stage non-root Dockerfile and .dockerignore | `devops/pr-092-dockerfile-multi-stage` | `5fce3c6` | https://github.com/Gopi2870/JURISAI/pull/92 | 171 passed | Pass | Merged | +85/-2 |
+| 93 | 10 | Add Docker Compose stack and Nginx reverse proxy | `devops/pr-093-docker-compose-nginx` | `a057112` | https://github.com/Gopi2870/JURISAI/pull/93 | 172 passed | Pass | Merged | +111/-2 |
