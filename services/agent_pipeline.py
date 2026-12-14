@@ -58,6 +58,7 @@ def get_or_restore_orchestrator(case: Case, app) -> LegalAidOrchestrator:
                 "advice": case.advice or "",
                 "document": case.document or "",
                 "compliance": json.loads(case.compliance) if case.compliance else None,
+                "trace": json.loads(case.agent_trace) if case.agent_trace else [],
                 "stage": "intake" if case.stage in (None, "", "consultation_form") else case.stage,
             },
             app=app,
@@ -98,6 +99,8 @@ def process_case_message(case: Case, user_id: str, message: str, app) -> dict:
         case.document = orch.document
     if orch.compliance is not None:
         case.compliance = json.dumps(orch.compliance)
+    if orch.trace:
+        case.agent_trace = json.dumps(orch.trace)
     if complete:
         case.status = "complete"
         notify_user(

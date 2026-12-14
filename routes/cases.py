@@ -483,3 +483,20 @@ def triage_case_issue():
 
     result = triage_issue(description, jurisdiction=jurisdiction, use_ai=use_ai)
     return jsonify(result)
+
+
+@cases_bp.route("/<case_id>/trace", methods=["GET"])
+@login_required
+def get_case_trace(case_id):
+    """Return multi-agent reasoning trace and confidence metrics for a case."""
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    steps = json.loads(case.agent_trace) if case.agent_trace else []
+    confidences = [s.get("confidence", 0.0) for s in steps if isinstance(s, dict) and "confidence" in s]
+    avg_conf = round(sum(confidences) / len(confidences), 4) if confidences else 0.0
+    return jsonify({
+        "case_id": case.id,
+        "stage": case.stage,
+        "steps": steps,
+        "total_steps": len(steps),
+        "average_confidence": avg_conf,
+    })
