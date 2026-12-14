@@ -123,6 +123,27 @@ def process_case_message(case: Case, user_id: str, message: str, app) -> dict:
 def generate_case_report(case: Case, user_id: str, client_name: str, reports_dir: str) -> tuple[Report, str, bool]:
     """Generate a Legal Aid report record and PDF artifact for a completed case."""
     intake_data = json.loads(case.intake_data) if case.intake_data else {}
+    compliance_data = json.loads(case.compliance) if case.compliance else None
+
+    doc_summaries: list[dict] = []
+    first_analysis: dict | None = None
+    for d in case.documents.all():
+        parsed = {}
+        if d.analysis:
+            try:
+                parsed = json.loads(d.analysis)
+            except (TypeError, ValueError):
+                parsed = {}
+        if first_analysis is None and isinstance(parsed, dict) and parsed:
+            first_analysis = parsed
+        doc_summaries.append({
+            "name": d.original_name,
+            "category": d.doc_category,
+            "risk_score": parsed.get("risk_score", "N/A") if isinstance(parsed, dict) else "N/A",
+            "summary": (
+                parsed.get("summary", "") if isinstance(parsed, dict) else ""
+            ) or (d.extracted_text or "")[:160],
+        })
 
     from agents.report_generator import generate_pdf, generate_report_content
 
@@ -133,6 +154,7 @@ def generate_case_report(case: Case, user_id: str, client_name: str, reports_dir
         intake_data=intake_data,
         research=case.research,
         advice=case.advice,
+        document_analysis=first_analysis,
     )
 
     report = Report(
@@ -140,7 +162,11 @@ def generate_case_report(case: Case, user_id: str, client_name: str, reports_dir
         user_id=user_id,
         title=f"Legal Aid Report — {case.title}",
         report_type="full",
-        content=json.dumps({"text": report_text}),
+        content=json.dumps({
+            "text": report_text,
+            "compliance": compliance_data,
+            "documents": doc_summaries,
+        }),
     )
     db.session.add(report)
     db.session.flush()
@@ -148,7 +174,14 @@ def generate_case_report(case: Case, user_id: str, client_name: str, reports_dir
     os.makedirs(reports_dir, exist_ok=True)
     pdf_name = f"report_{report.id}.pdf"
     pdf_path = resolve_safe_path(reports_dir, pdf_name)
-    ok = generate_pdf(report_text, case.title, client_name, pdf_path)
+    ok = generate_pdf(
+        report_text,
+        case.title,
+        client_name,
+        pdf_path,
+        compliance_data=compliance_data,
+        document_summaries=doc_summaries or None,
+    )
     if ok:
         report.file_path = pdf_name
 

@@ -91,9 +91,12 @@ def generate_pdf(
     case_title: str,
     client_name: str,
     output_path: str,
+    compliance_data: dict | None = None,
+    document_summaries: list[dict] | None = None,
 ) -> bool:
     """
-    Generate a PDF from report text using reportlab.
+    Generate a PDF from report text using reportlab, optionally embedding
+    structured compliance and document risk review tables.
 
     Returns:
         True on success, False on failure.
@@ -104,7 +107,7 @@ def generate_pdf(
         from reportlab.lib.units import cm
         from reportlab.lib import colors
         from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, HRFlowable
+            SimpleDocTemplate, Paragraph, Spacer, HRFlowable, Table, TableStyle
         )
 
         out_dir = os.path.dirname(os.path.abspath(output_path))
@@ -172,6 +175,58 @@ def generate_pdf(
                 story.append(Spacer(1, 6))
             else:
                 story.append(Paragraph(_format_pdf_text(stripped), style_normal))
+
+        table_style = TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2f7")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#1f2328")),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#d0d7de")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ])
+
+        if isinstance(compliance_data, dict) and compliance_data:
+            story.append(Spacer(1, 12))
+            story.append(Paragraph("Compliance Assessment Summary", style_h2))
+            laws = compliance_data.get("applicable_laws") or []
+            laws_str = ", ".join(str(x) for x in laws) if isinstance(laws, list) else str(laws)
+            comp_rows = [
+                [Paragraph("<b>Metric</b>", style_normal), Paragraph("<b>Assessment</b>", style_normal)],
+                [
+                    Paragraph("Status", style_normal),
+                    Paragraph(xml_escape(str(compliance_data.get("compliance_status", "N/A"))), style_normal),
+                ],
+                [
+                    Paragraph("Score", style_normal),
+                    Paragraph(xml_escape(str(compliance_data.get("compliance_score", "N/A"))), style_normal),
+                ],
+                [Paragraph("Applicable Laws", style_normal), Paragraph(xml_escape(laws_str or "N/A"), style_normal)],
+            ]
+            t_comp = Table(comp_rows, colWidths=[4.2 * cm, 11.8 * cm])
+            t_comp.setStyle(table_style)
+            story.append(t_comp)
+
+        if isinstance(document_summaries, list) and document_summaries:
+            story.append(Spacer(1, 12))
+            story.append(Paragraph("Document & Contract Risk Review", style_h2))
+            doc_rows = [[
+                Paragraph("<b>Document</b>", style_normal),
+                Paragraph("<b>Category</b>", style_normal),
+                Paragraph("<b>Risk</b>", style_normal),
+                Paragraph("<b>Summary</b>", style_normal),
+            ]]
+            for item in document_summaries:
+                doc_rows.append([
+                    Paragraph(xml_escape(str(item.get("name", ""))), style_normal),
+                    Paragraph(xml_escape(str(item.get("category", "general"))), style_normal),
+                    Paragraph(xml_escape(str(item.get("risk_score", "N/A"))), style_normal),
+                    Paragraph(xml_escape(str(item.get("summary", ""))), style_normal),
+                ])
+            t_docs = Table(doc_rows, colWidths=[4.0 * cm, 2.5 * cm, 2.2 * cm, 7.3 * cm])
+            t_docs.setStyle(table_style)
+            story.append(t_docs)
 
         # Footer disclaimer
         story.append(Spacer(1, 16))
