@@ -1,6 +1,7 @@
 """
 Central configuration for the AI Legal Aid Multi-Agent System.
-Loads credentials from .env or environment variables.
+Loads credentials from .env or environment variables and provides
+environment-specific Config classes.
 """
 
 import os
@@ -21,23 +22,23 @@ DEFAULT_MAX_TOKENS  = 1024
 DEFAULT_TEMPERATURE = 0.3
 
 # ── Application ──────────────────────────────────────────────────────────────
-SECRET_KEY      = os.getenv("SECRET_KEY", secrets.token_hex(32))
+SECRET_KEY       = os.getenv("SECRET_KEY", secrets.token_hex(32))
 JWT_EXPIRY_HOURS = int(os.getenv("JWT_EXPIRY_HOURS", "24"))
 OTP_EXPIRY_MINS  = int(os.getenv("OTP_EXPIRY_MINS", "10"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///legal_aid.db")
 
-UPLOAD_FOLDER   = os.getenv("UPLOAD_FOLDER", "uploads")
-MAX_UPLOAD_MB   = int(os.getenv("MAX_UPLOAD_MB", "20"))
+UPLOAD_FOLDER      = os.getenv("UPLOAD_FOLDER", "uploads")
+MAX_UPLOAD_MB      = int(os.getenv("MAX_UPLOAD_MB", "20"))
 ALLOWED_EXTENSIONS = {"pdf", "docx", "doc", "txt", "png", "jpg", "jpeg", "gif", "webp"}
 
-REPORTS_FOLDER  = os.getenv("REPORTS_FOLDER", "reports")
+REPORTS_FOLDER = os.getenv("REPORTS_FOLDER", "reports")
 
 # ── Google OAuth (optional) ──────────────────────────────────────────────────
 GOOGLE_CLIENT_ID     = os.getenv("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
 
-# ── Legal Domains ────────────────────────────────────────────────────────────
+# ── Legal Domains & Constants ────────────────────────────────────────────────
 LEGAL_DOMAINS = [
     "employment", "family", "housing", "criminal",
     "immigration", "consumer", "civil_rights", "business", "other"
@@ -53,3 +54,59 @@ PUBLIC_SIGNUP_ROLES = ["citizen", "lawyer"]
 # Security / Debug flags
 APP_ENV = os.getenv("APP_ENV", "production").lower()
 EXPOSE_DEV_OTP = os.getenv("EXPOSE_DEV_OTP", "false").lower() in ("1", "true", "yes")
+
+
+class BaseConfig:
+    """Base Flask configuration shared across environments."""
+
+    DEBUG = False
+    TESTING = False
+    SECRET_KEY = SECRET_KEY
+    SQLALCHEMY_DATABASE_URI = DATABASE_URL
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024
+    UPLOAD_FOLDER = UPLOAD_FOLDER
+    REPORTS_FOLDER = REPORTS_FOLDER
+    EXPOSE_DEV_OTP = EXPOSE_DEV_OTP
+    APP_ENV = APP_ENV
+
+
+class DevelopmentConfig(BaseConfig):
+    """Local development configuration."""
+
+    DEBUG = True
+    APP_ENV = "development"
+    EXPOSE_DEV_OTP = os.getenv("EXPOSE_DEV_OTP", "true").lower() in ("1", "true", "yes")
+
+
+class TestingConfig(BaseConfig):
+    """Automated testing configuration."""
+
+    TESTING = True
+    APP_ENV = "testing"
+    SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:")
+    EXPOSE_DEV_OTP = False
+
+
+class ProductionConfig(BaseConfig):
+    """Production configuration."""
+
+    DEBUG = False
+    TESTING = False
+    APP_ENV = "production"
+
+
+CONFIG_MAP = {
+    "development": DevelopmentConfig,
+    "dev": DevelopmentConfig,
+    "testing": TestingConfig,
+    "test": TestingConfig,
+    "production": ProductionConfig,
+    "prod": ProductionConfig,
+}
+
+
+def get_config(env_name: str | None = None) -> type[BaseConfig]:
+    """Return the Config class for the given or configured environment."""
+    name = (env_name or os.getenv("APP_ENV") or os.getenv("FLASK_ENV") or "production").strip().lower()
+    return CONFIG_MAP.get(name, ProductionConfig)

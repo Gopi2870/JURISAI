@@ -4,9 +4,9 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 9
-- **PRs Merged:** 9
-- **Current Phase:** Phase 1 — Bug fixes and code quality (PR 1–10)
+- **PRs Created:** 10
+- **PRs Merged:** 10
+- **Current Phase:** Phase 2 — Backend architecture (PR 11–20)
 
 ## PR Log
 
@@ -21,3 +21,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 7 | 1 | Persist Case compliance results and add orchestrator from_dict() | `fix/pr-007-orchestrator-compliance-persistence` | `39293de` | https://github.com/Gopi2870/JURISAI/pull/7 | 29 passed | Pass | Merged | +148/-29 |
 | 8 | 1 | Improve document parser DOCX table extraction and risk normalization | `fix/pr-008-document-parser-and-risk-validation` | `c757aaf` | https://github.com/Gopi2870/JURISAI/pull/8 | 33 passed | Pass | Merged | +125/-19 |
 | 9 | 1 | Safe JSON body parsing and centralized API error handlers | `fix/pr-009-json-parsing-and-error-handlers` | `e29ac96` | https://github.com/Gopi2870/JURISAI/pull/9 | 37 passed | Pass | Merged | +121/-16 |
+| 10 | 1 | Shared agent JSON extraction helper and strict flake8 cleanup | `refactor/pr-010-shared-agent-utils-and-lint-cleanup` | `fc485aa` | https://github.com/Gopi2870/JURISAI/pull/10 | 39 passed | Pass | Merged | +107/-41 |

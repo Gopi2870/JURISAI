@@ -41,21 +41,29 @@ class InvalidJSONError(BadRequest):
 
 # ── App factory ───────────────────────────────────────────────────────────────
 
-def create_app():
+def create_app(config_name: str | None = None, config_overrides: dict | None = None):
     app = Flask(__name__, static_folder=".", static_url_path="")
     CORS(app, resources={r"/api/*": {"origins": "*"}})
 
-    # Database
-    app.config["SQLALCHEMY_DATABASE_URI"] = config.DATABASE_URL
+    cfg_cls = config.get_config(config_name)
+    app.config.from_object(cfg_cls)
+    if config_overrides:
+        app.config.update(config_overrides)
+
+    # Ensure runtime directories and SQLAlchemy URI reflect overrides
+    app.config.setdefault("SQLALCHEMY_DATABASE_URI", config.DATABASE_URL)
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-    app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
-    app.config["SECRET_KEY"] = config.SECRET_KEY
+    app.config.setdefault("MAX_CONTENT_LENGTH", config.MAX_UPLOAD_MB * 1024 * 1024)
+    app.config.setdefault("SECRET_KEY", config.SECRET_KEY)
+
+    upload_dir = app.config.get("UPLOAD_FOLDER", config.UPLOAD_FOLDER)
+    reports_dir = app.config.get("REPORTS_FOLDER", config.REPORTS_FOLDER)
 
     db.init_app(app)
 
     # Ensure upload / report directories exist
-    os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
-    os.makedirs(config.REPORTS_FOLDER, exist_ok=True)
+    os.makedirs(upload_dir, exist_ok=True)
+    os.makedirs(reports_dir, exist_ok=True)
 
     with app.app_context():
         db.create_all()
