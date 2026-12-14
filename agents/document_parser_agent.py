@@ -30,9 +30,12 @@ def extract_text(file_path: str, file_ext: str) -> str:
 
         if ext == "pdf":
             try:
-                import PyPDF2
+                try:
+                    from pypdf import PdfReader
+                except ImportError:
+                    from PyPDF2 import PdfReader
                 with open(file_path, "rb") as f:
-                    reader = PyPDF2.PdfReader(f)
+                    reader = PdfReader(f)
                     pages = [p.extract_text() or "" for p in reader.pages]
                     return "\n".join(pages).strip()
             except Exception as exc:
