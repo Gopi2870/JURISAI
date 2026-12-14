@@ -9,6 +9,7 @@ from routes.helpers import active_session_count, get_json_body, paginate_and_sor
 from services.audit_service import record_audit_event
 from services.cache_service import app_cache
 from services.kb_seeder import seed_knowledge_base
+from services.query_optimizer import grouped_counts
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -86,19 +87,22 @@ def admin_update_user(user_id):
 @login_required
 @role_required("admin")
 def admin_analytics():
+    users_by_role_raw = grouped_counts(User.role)
+    cases_by_status = grouped_counts(Case.status)
+    users_by_role = {
+        "citizen": users_by_role_raw.get("citizen", 0),
+        "lawyer": users_by_role_raw.get("lawyer", 0),
+        "admin": users_by_role_raw.get("admin", 0),
+    }
     return jsonify({
-        "total_users": User.query.count(),
-        "total_cases": Case.query.count(),
-        "active_cases": Case.query.filter_by(status="active").count(),
-        "complete_cases": Case.query.filter_by(status="complete").count(),
+        "total_users": sum(users_by_role_raw.values()),
+        "total_cases": sum(cases_by_status.values()),
+        "active_cases": cases_by_status.get("active", 0),
+        "complete_cases": cases_by_status.get("complete", 0),
         "total_documents": Document.query.count(),
         "total_reports": Report.query.count(),
         "active_sessions": active_session_count(),
-        "users_by_role": {
-            "citizen": User.query.filter_by(role="citizen").count(),
-            "lawyer": User.query.filter_by(role="lawyer").count(),
-            "admin": User.query.filter_by(role="admin").count(),
-        },
+        "users_by_role": users_by_role,
     })
 
 

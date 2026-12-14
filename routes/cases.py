@@ -21,6 +21,7 @@ from services.agent_pipeline import get_or_restore_orchestrator, process_case_me
 from services.binder_service import build_case_binder_zip
 from services.case_workflow import next_stage_for, validate_stage_transition
 from services.doc_exporter import export_draft_bytes
+from services.query_optimizer import batch_case_resource_counts
 from services.safety_guard import sanitize_prompt_text
 from services.streaming import build_sse_response, format_sse, iter_text_chunks
 from utils.validators import ValidationError, require_non_empty_str, validate_bool, validate_choice
@@ -58,8 +59,15 @@ def list_cases():
         },
         default_sort="updated_at",
     )
+    counts_map = batch_case_resource_counts([c.id for c in cases])
+    serialized = []
+    for c in cases:
+        item = c.to_dict()
+        item.update(counts_map.get(c.id, {"document_count": 0, "report_count": 0, "note_count": 0}))
+        serialized.append(item)
+
     return jsonify({
-        "cases": [c.to_dict() for c in cases],
+        "cases": serialized,
         "pagination": meta,
         "total": meta["total"],
         "page": meta["page"],
