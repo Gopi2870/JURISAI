@@ -131,3 +131,29 @@ def get_config(env_name: str | None = None) -> type[BaseConfig]:
     """Return the Config class for the given or configured environment."""
     name = (env_name or os.getenv("APP_ENV") or os.getenv("FLASK_ENV") or "production").strip().lower()
     return CONFIG_MAP.get(name, ProductionConfig)
+
+
+def validate_runtime_config(env_name: str | None = None, config_cls: type[BaseConfig] | None = None) -> list[str]:
+    """Validate runtime configuration invariants and return any advisory warnings."""
+    cfg = config_cls or get_config(env_name)
+    warnings: list[str] = []
+
+    if MAX_UPLOAD_MB <= 0:
+        raise RuntimeError("MAX_UPLOAD_MB must be a positive integer.")
+    if JWT_EXPIRY_HOURS <= 0:
+        raise RuntimeError("JWT_EXPIRY_HOURS must be a positive integer.")
+    if cfg.RATE_LIMIT_API_PER_MIN <= 0 or cfg.RATE_LIMIT_AUTH_PER_MIN <= 0:
+        raise RuntimeError("Rate limit quotas must be positive integers.")
+    if AI_PROVIDER not in ("watsonx", "mock", "fallback"):
+        raise RuntimeError(f"Unsupported AI_PROVIDER '{AI_PROVIDER}'.")
+
+    if cfg is ProductionConfig or cfg.APP_ENV == "production":
+        ProductionConfig.validate_security(cfg.SECRET_KEY)
+        if cfg.EXPOSE_DEV_OTP:
+            raise RuntimeError("EXPOSE_DEV_OTP must be false in production environments.")
+        if cfg.CORS_ORIGINS == ["*"]:
+            warnings.append("CORS_ORIGINS is wildcard '*'; restrict to explicit origins in production.")
+        if not WATSONX_API_KEY and AI_PROVIDER == "watsonx":
+            warnings.append("WATSONX_API_KEY is unset while AI_PROVIDER='watsonx'.")
+
+    return warnings

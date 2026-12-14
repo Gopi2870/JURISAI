@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 96
-- **PRs Merged:** 96
+- **PRs Created:** 97
+- **PRs Merged:** 97
 - **Current Phase:** Phase 10 — DevOps and production readiness (PR 91–100)
 
 ## PR Log
@@ -108,3 +108,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 94 | 10 | Add Kubernetes liveness and readiness health probes | `devops/pr-094-health-live-ready-probes` | `8a265f4` | https://github.com/Gopi2870/JURISAI/pull/94 | 173 passed | Pass | Merged | +81/-3 |
 | 95 | 10 | Add Prometheus /api/metrics middleware and endpoint | `devops/pr-095-prometheus-metrics-observability` | `042d3c7` | https://github.com/Gopi2870/JURISAI/pull/95 | 174 passed | Pass | Merged | +121/-4 |
 | 96 | 10 | Add management CLI for seeding, token cleanup, DB backup, and config check | `devops/pr-096-management-cli` | `dbdbae7` | https://github.com/Gopi2870/JURISAI/pull/96 | 175 passed | Pass | Merged | +158/-2 |
+| 97 | 10 | Add Bandit SAST, pip-audit workflow, and pre-commit hygiene | `sec/pr-097-security-audit-workflow` | `bdc790b` | https://github.com/Gopi2870/JURISAI/pull/97 | 176 passed | Pass | Merged | +94/-2 |

@@ -1,27 +1,26 @@
 @echo off
-title AI Legal Aid System (Production)
+title JURISAI Legal Aid System (WSGI Production)
 echo.
 echo  ==========================================
-echo   AI Legal Aid System - IBM WatsonX
-echo   Production Build
+echo   JURISAI - Legal Aid Multi-Agent System
+echo   Production WSGI Startup (Waitress)
 echo  ==========================================
 echo.
 
 if not exist ".env" (
-    echo  ERROR: .env not found. Copy .env.example to .env and set WATSONX_API_KEY
-    pause
+    echo  ERROR: .env not found. Copy .env.example to .env and configure environment variables.
     exit /b 1
 )
 
 echo  Installing/verifying dependencies...
 py -m pip install -r requirements.txt -q
 
-echo.
-echo  Starting server...
-echo  Open your browser at: http://127.0.0.1:5000
-echo  Default admin: admin@legalaid.ai / Admin@1234
-echo  Press Ctrl+C to stop.
-echo.
+echo  Validating configuration...
+py manage.py check-config
+if errorlevel 1 exit /b 1
 
-py app.py
-pause
+echo  Applying database migrations...
+py -m flask --app app db upgrade
+
+echo  Starting Waitress WSGI server at http://127.0.0.1:5000 ...
+py wsgi.py
