@@ -40,6 +40,7 @@ from routes.reports import reports_bp
 from routes.research import research_bp
 from routes.resources import resources_bp
 from routes.templates import templates_bp
+from routes.tools import tools_bp
 from services.rate_limiter import register_rate_limiter
 from services.security_headers import register_security_headers
 from services.session_store import SessionStore
@@ -109,6 +110,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         research_bp,
         resources_bp,
         templates_bp,
+        tools_bp,
         lawyer_bp,
         admin_bp,
     ):
