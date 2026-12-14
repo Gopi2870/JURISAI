@@ -320,3 +320,45 @@ class RevokedToken(db.Model):
     user_id    = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     expires_at = db.Column(db.DateTime, nullable=False, index=True)
     revoked_at = db.Column(db.DateTime, default=_now)
+
+
+# ── Legal Assistant Threads ───────────────────────────────────────────────────
+
+class AssistantThread(db.Model):
+    __tablename__ = "assistant_threads"
+
+    id         = db.Column(db.String(36), primary_key=True, default=_uuid)
+    user_id    = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title      = db.Column(db.String(255), nullable=False, default="Legal Assistant Chat")
+    context    = db.Column(db.Text, nullable=True)   # JSON dict
+    messages   = db.Column(db.Text, nullable=True)   # JSON list of {role, content, timestamp}
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now, index=True)
+
+    def to_dict(self, include_messages: bool = True):
+        import json
+
+        parsed_ctx = {}
+        if self.context:
+            try:
+                parsed_ctx = json.loads(self.context)
+            except (TypeError, ValueError):
+                parsed_ctx = {}
+        parsed_msgs = []
+        if self.messages:
+            try:
+                parsed_msgs = json.loads(self.messages)
+            except (TypeError, ValueError):
+                parsed_msgs = []
+        d = {
+            "id": self.id,
+            "user_id": self.user_id,
+            "title": self.title,
+            "context": parsed_ctx,
+            "message_count": len(parsed_msgs),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+        if include_messages:
+            d["messages"] = parsed_msgs
+        return d
