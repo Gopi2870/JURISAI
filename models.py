@@ -99,6 +99,7 @@ class Case(db.Model):
     # foreign_keys specified to remove ambiguity (Document has both user_id and case_id FKs pointing to different tables)
     documents    = db.relationship("Document", foreign_keys="Document.case_id", backref="case", lazy="dynamic")
     reports      = db.relationship("Report", backref="case", lazy="dynamic", cascade="all, delete-orphan")
+    notes        = db.relationship("CaseNote", backref="case", lazy="dynamic", cascade="all, delete-orphan")
 
     def to_dict(self, brief=True):
         d = {
@@ -241,3 +242,65 @@ class KnowledgeDoc(db.Model):
         if not brief:
             d["content"] = self.content
         return d
+
+
+# ── Case Notes ────────────────────────────────────────────────────────────────
+
+class CaseNote(db.Model):
+    __tablename__ = "case_notes"
+
+    id          = db.Column(db.String(36), primary_key=True, default=_uuid)
+    case_id     = db.Column(db.String(36), db.ForeignKey("cases.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id     = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
+    author_role = db.Column(db.String(30), default="client")
+    content     = db.Column(db.Text, nullable=False)
+    is_internal = db.Column(db.Boolean, default=False)
+    created_at  = db.Column(db.DateTime, default=_now)
+    updated_at  = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "case_id": self.case_id,
+            "user_id": self.user_id,
+            "author_role": self.author_role,
+            "content": self.content,
+            "is_internal": bool(self.is_internal),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+# ── Audit Logs ────────────────────────────────────────────────────────────────
+
+class AuditLog(db.Model):
+    __tablename__ = "audit_logs"
+
+    id            = db.Column(db.String(36), primary_key=True, default=_uuid)
+    user_id       = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    action        = db.Column(db.String(100), nullable=False, index=True)
+    resource_type = db.Column(db.String(50), nullable=True, index=True)
+    resource_id   = db.Column(db.String(36), nullable=True, index=True)
+    ip_address    = db.Column(db.String(64), nullable=True)
+    details       = db.Column(db.Text, nullable=True)
+    created_at    = db.Column(db.DateTime, default=_now, index=True)
+
+    def to_dict(self):
+        import json
+
+        parsed_details = None
+        if self.details:
+            try:
+                parsed_details = json.loads(self.details)
+            except (TypeError, ValueError):
+                parsed_details = self.details
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "action": self.action,
+            "resource_type": self.resource_type,
+            "resource_id": self.resource_id,
+            "ip_address": self.ip_address,
+            "details": parsed_details,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
