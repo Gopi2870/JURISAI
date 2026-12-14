@@ -80,17 +80,17 @@
 
   <!-- Top Bar -->
   <div id="top-bar">
-    <button class="tb-icon-btn" id="menu-toggle" onclick="toggleSidebar()" style="display:none;margin-right:4px">&#9776;</button>
+    <button class="tb-icon-btn" id="menu-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation menu">&#9776;</button>
     <div class="tb-logo">&#9878; Legal<span>Aid</span> AI</div>
     <div class="tb-badge">IBM WatsonX</div>
     <div class="tb-search">
-      <span class="tb-search-icon">&#128269;</span>
-      <input type="text" id="global-search" placeholder="Search cases, documents…" oninput="handleGlobalSearch(this.value)"/>
+      <span class="tb-search-icon" aria-hidden="true">&#128269;</span>
+      <input type="text" id="global-search" aria-label="Search cases and documents" placeholder="Search cases, documents…" oninput="handleGlobalSearch(this.value)"/>
     </div>
     <div class="tb-actions">
-      <button class="tb-icon-btn" onclick="toggleDark()" title="Toggle dark mode">&#9788;</button>
+      <button class="tb-icon-btn" onclick="toggleDark()" title="Toggle dark mode" aria-label="Toggle dark mode">&#9788;</button>
       <div style="position:relative">
-        <button class="tb-icon-btn" id="notif-btn" onclick="toggleNotifPanel()">
+        <button class="tb-icon-btn" id="notif-btn" onclick="toggleNotifPanel()" aria-label="Toggle notifications" aria-haspopup="true">
           &#128276;
           <span class="notif-badge" id="notif-badge" style="display:none"></span>
         </button>
@@ -112,7 +112,7 @@
   <div id="body-row">
 
     <!-- Sidebar -->
-    <div id="sidebar">
+    <nav id="sidebar" aria-label="Main Navigation">
       <div class="sb-section">Main</div>
       <button class="sb-item active" data-panel="dashboard" onclick="navigate('dashboard')"><span class="icon">&#127968;</span>Dashboard</button>
       <button class="sb-item" data-panel="consultation" onclick="navigate('consultation')"><span class="icon">&#128172;</span>New Consultation</button>
@@ -127,7 +127,7 @@
       <button class="sb-item" id="sb-admin" data-panel="admin" onclick="navigate('admin')" style="display:none"><span class="icon">&#9881;</span>Admin Panel</button>
       <hr class="sb-divider" id="sb-admin-div" style="display:none"/>
       <button class="sb-item" data-panel="profile" onclick="navigate('profile')"><span class="icon">&#128100;</span>Profile</button>
-    </div>
+    </nav>
 
     <!-- Panels -->
     <div id="main-content">
@@ -508,7 +508,7 @@
 </div>
 
 <!-- Loading overlay -->
-<div class="loading-overlay" id="loading-overlay">
+<div class="loading-overlay" id="loading-overlay" role="status" aria-live="polite">
   <div class="loading-card">
     <div class="spinner"></div>
     <div style="font-weight:600" id="loading-text">Working…</div>
@@ -517,7 +517,7 @@
 </div>
 
 <!-- Toast container -->
-<div id="toast-container"></div>
+<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/static/js/api.js"></script>
 <script src="/static/js/ui.js"></script>
