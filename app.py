@@ -323,20 +323,28 @@ def create_app():
     @login_required
     def create_case():
         data = request.get_json(force=True) or {}
-        required = ["case_type", "title"]
-        for f in required:
-            if not data.get(f):
-                return jsonify({"error": f"{f} is required"}), 400
+        title = (data.get("title") or "").strip()
+        case_type = (data.get("case_type") or "").strip().lower()
+        urgency = (data.get("urgency") or "medium").strip().lower()
+
+        if not title:
+            return jsonify({"error": "title is required"}), 400
+        if not case_type:
+            return jsonify({"error": "case_type is required"}), 400
+        if case_type not in config.LEGAL_DOMAINS:
+            return jsonify({"error": f"Invalid case_type. Allowed: {', '.join(config.LEGAL_DOMAINS)}"}), 400
+        if urgency not in config.URGENCY_LEVELS:
+            return jsonify({"error": f"Invalid urgency. Allowed: {', '.join(config.URGENCY_LEVELS)}"}), 400
 
         case = Case(
             user_id     = g.current_user.id,
-            title       = data["title"],
-            case_type   = data["case_type"],
-            country     = data.get("country", ""),
-            state       = data.get("state", ""),
-            language    = data.get("language", "English"),
-            urgency     = data.get("urgency", "medium"),
-            description = data.get("description", ""),
+            title       = title,
+            case_type   = case_type,
+            country     = (data.get("country") or "").strip(),
+            state       = (data.get("state") or "").strip(),
+            language    = (data.get("language") or "English").strip() or "English",
+            urgency     = urgency,
+            description = (data.get("description") or "").strip(),
         )
         db.session.add(case)
         db.session.commit()
@@ -345,12 +353,12 @@ def create_app():
         orch = LegalAidOrchestrator()
         orch.set_app(app)
         orch.set_consultation_context(
-            case_type   = data["case_type"],
-            country     = data.get("country", ""),
-            state       = data.get("state", ""),
-            language    = data.get("language", "English"),
-            urgency     = data.get("urgency", "medium"),
-            description = data.get("description", ""),
+            case_type   = case.case_type,
+            country     = case.country,
+            state       = case.state,
+            language    = case.language,
+            urgency     = case.urgency,
+            description = case.description,
         )
         _set_orch(case.id, orch)
 
@@ -374,9 +382,23 @@ def create_app():
     def update_case(case_id):
         case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
         data = request.get_json(force=True) or {}
-        for field in ("title", "status", "description", "urgency"):
-            if field in data:
-                setattr(case, field, data[field])
+        if "title" in data:
+            title = (data["title"] or "").strip()
+            if not title:
+                return jsonify({"error": "title cannot be empty"}), 400
+            case.title = title
+        if "status" in data:
+            status = (data["status"] or "").strip().lower()
+            if status not in config.CASE_STATUSES:
+                return jsonify({"error": f"Invalid status. Allowed: {', '.join(config.CASE_STATUSES)}"}), 400
+            case.status = status
+        if "urgency" in data:
+            urgency = (data["urgency"] or "").strip().lower()
+            if urgency not in config.URGENCY_LEVELS:
+                return jsonify({"error": f"Invalid urgency. Allowed: {', '.join(config.URGENCY_LEVELS)}"}), 400
+            case.urgency = urgency
+        if "description" in data:
+            case.description = (data["description"] or "").strip()
         # Explicitly set updated_at (onupdate callables are unreliable with SQLite)
         case.updated_at = datetime.now(timezone.utc)
         db.session.add(case)
@@ -500,8 +522,16 @@ def create_app():
             return jsonify({"error": "No file provided"}), 400
 
         file    = request.files["file"]
-        case_id = request.form.get("case_id")
-        category = request.form.get("category", "general")
+        case_id = (request.form.get("case_id") or "").strip() or None
+        category = (request.form.get("category") or "general").strip().lower()
+
+        if category not in config.DOC_CATEGORIES:
+            category = "general"
+
+        if case_id:
+            owned_case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first()
+            if not owned_case:
+                return jsonify({"error": "Referenced case not found"}), 404
 
         if not file.filename:
             return jsonify({"error": "Empty filename"}), 400
@@ -752,9 +782,27 @@ def create_app():
         if not user:
             return jsonify({"error": "User not found"}), 404
         data = request.get_json(force=True) or {}
-        for field in ("role", "is_active", "is_verified"):
-            if field in data:
-                setattr(user, field, data[field])
+
+        if "role" in data:
+            new_role = (data["role"] or "").strip().lower()
+            if new_role not in config.USER_ROLES:
+                return jsonify({"error": f"Invalid role. Allowed: {', '.join(config.USER_ROLES)}"}), 400
+            if user.id == g.current_user.id and new_role != "admin":
+                return jsonify({"error": "Cannot demote your own admin account"}), 400
+            user.role = new_role
+
+        if "is_active" in data:
+            if not isinstance(data["is_active"], bool):
+                return jsonify({"error": "is_active must be a boolean"}), 400
+            if user.id == g.current_user.id and not data["is_active"]:
+                return jsonify({"error": "Cannot disable your own account"}), 400
+            user.is_active = data["is_active"]
+
+        if "is_verified" in data:
+            if not isinstance(data["is_verified"], bool):
+                return jsonify({"error": "is_verified must be a boolean"}), 400
+            user.is_verified = data["is_verified"]
+
         db.session.commit()
         return jsonify({"user": user.to_dict()})
 

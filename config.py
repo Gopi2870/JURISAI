@@ -44,6 +44,8 @@ LEGAL_DOMAINS = [
 ]
 
 URGENCY_LEVELS = ["high", "medium", "low"]
+CASE_STATUSES = ["active", "pending", "complete", "archived"]
+DOC_CATEGORIES = ["contract", "payslip", "notice", "offer_letter", "agreement", "general"]
 
 USER_ROLES = ["citizen", "lawyer", "admin"]
 PUBLIC_SIGNUP_ROLES = ["citizen", "lawyer"]
