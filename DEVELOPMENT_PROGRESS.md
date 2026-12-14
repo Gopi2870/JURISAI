@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 74
-- **PRs Merged:** 74
+- **PRs Created:** 75
+- **PRs Merged:** 75
 - **Current Phase:** Phase 8 — AI and intelligent features (PR 71–80)
 
 ## PR Log
@@ -86,3 +86,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 72 | 8 | Add structured JSON syntax repair and LLM auto-repair wrapper | `ai/pr-072-structured-json-auto-repair` | `2c8cc0b` | https://github.com/Gopi2870/JURISAI/pull/72 | 135 passed | Pass | Merged | +155/-6 |
 | 73 | 8 | Add hybrid BM25 + TF-IDF chunked RAG retriever | `ai/pr-073-hybrid-bm25-chunked-rag` | `18b2636` | https://github.com/Gopi2870/JURISAI/pull/73 | 137 passed | Pass | Merged | +163/-78 |
 | 74 | 8 | Add citation verifier and hallucination guard service | `ai/pr-074-citation-verifier-and-hallucination-guard` | `ca99135` | https://github.com/Gopi2870/JURISAI/pull/74 | 139 passed | Pass | Merged | +322/-2 |
+| 75 | 8 | Add PII detection and reversible redaction engine | `ai/pr-075-pii-redaction-engine` | `229c544` | https://github.com/Gopi2870/JURISAI/pull/75 | 141 passed | Pass | Merged | +229/-3 |

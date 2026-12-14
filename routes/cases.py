@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, Response, current_app, g, jsonify, request
 
 import config
+from agents.triage_agent import triage_issue
 from auth import login_required
 from models import Case, CaseDeadline, CaseNote, db
 from orchestrator import LegalAidOrchestrator
@@ -468,3 +469,17 @@ def export_case_binder(case_id):
         mimetype="application/zip",
         headers={"Content-Disposition": f'attachment; filename="case_binder_{case.id[:8]}.zip"'},
     )
+
+
+@cases_bp.route("/triage", methods=["POST"])
+@login_required
+def triage_case_issue():
+    """Classify an issue's legal domain, urgency, complexity, and escalation needs."""
+    data = get_json_body()
+    raw_description = require_non_empty_str(data, "description", max_len=10000)
+    description = sanitize_prompt_text(raw_description, field="description")
+    jurisdiction = (data.get("jurisdiction") or "").strip()[:100]
+    use_ai = validate_bool(data["use_ai"], "use_ai") if "use_ai" in data else False
+
+    result = triage_issue(description, jurisdiction=jurisdiction, use_ai=use_ai)
+    return jsonify(result)
