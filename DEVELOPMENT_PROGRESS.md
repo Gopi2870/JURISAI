@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 32
-- **PRs Merged:** 32
+- **PRs Created:** 33
+- **PRs Merged:** 33
 - **Current Phase:** Phase 4 — Database and API development (PR 31–40)
 
 ## PR Log
@@ -44,3 +44,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 30 | 3 | Frontend JS Unit Tests and CI Verification Gates | `test/pr-030-frontend-js-tests-and-ci` | `07a52d5` | https://github.com/Gopi2870/JURISAI/pull/30 | 69 passed + 4 JS | Pass | Merged | +90/-2 |
 | 31 | 4 | Initialize Flask-Migrate and Alembic schema migrations | `db/pr-031-alembic-migrations-and-schema-versioning` | `0e187d6` | https://github.com/Gopi2870/JURISAI/pull/31 | 70 passed | Pass | Merged | +367/-3 |
 | 32 | 4 | Add foreign-key/filter indexes and SQLite PRAGMA support | `db/pr-032-db-indexes-and-sqlite-pragmas` | `5404162` | https://github.com/Gopi2870/JURISAI/pull/32 | 72 passed | Pass | Merged | +166/-15 |
+| 33 | 4 | Add AuditLog and CaseNote models with Alembic migration | `db/pr-033-audit-log-and-case-note-models` | `dddd5c6` | https://github.com/Gopi2870/JURISAI/pull/33 | 74 passed | Pass | Merged | +219/-2 |

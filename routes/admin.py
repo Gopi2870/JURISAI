@@ -5,7 +5,7 @@ from flask import Blueprint, g, jsonify, request
 import config
 from auth import login_required, role_required
 from models import Case, Document, KnowledgeDoc, Report, User, db
-from routes.helpers import active_session_count, get_json_body
+from routes.helpers import active_session_count, get_json_body, paginate_and_sort
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -23,8 +23,24 @@ def admin_list_users():
         )
     if role:
         query = query.filter_by(role=role)
-    users = query.order_by(User.created_at.desc()).all()
-    return jsonify({"users": [u.to_dict() for u in users]})
+    users, meta = paginate_and_sort(
+        query,
+        sort_columns={
+            "created_at": User.created_at,
+            "email": User.email,
+            "full_name": User.full_name,
+            "role": User.role,
+        },
+        default_sort="created_at",
+    )
+    return jsonify({
+        "users": [u.to_dict() for u in users],
+        "pagination": meta,
+        "total": meta["total"],
+        "page": meta["page"],
+        "per_page": meta["per_page"],
+        "pages": meta["pages"],
+    })
 
 
 @admin_bp.route("/users/<user_id>", methods=["PATCH"])

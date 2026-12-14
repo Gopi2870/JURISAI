@@ -6,6 +6,7 @@ from flask import Blueprint, current_app, g, jsonify, send_from_directory
 import config
 from auth import login_required
 from models import Case, Report, db
+from routes.helpers import paginate_and_sort
 from services.agent_pipeline import generate_case_report
 from services.storage_service import delete_stored_file
 
@@ -19,8 +20,24 @@ def _reports_folder() -> str:
 @reports_bp.route("/reports", methods=["GET"])
 @login_required
 def list_reports():
-    reports = Report.query.filter_by(user_id=g.current_user.id).order_by(Report.created_at.desc()).all()
-    return jsonify({"reports": [r.to_dict() for r in reports]})
+    query = Report.query.filter_by(user_id=g.current_user.id)
+    reports, meta = paginate_and_sort(
+        query,
+        sort_columns={
+            "created_at": Report.created_at,
+            "title": Report.title,
+            "report_type": Report.report_type,
+        },
+        default_sort="created_at",
+    )
+    return jsonify({
+        "reports": [r.to_dict() for r in reports],
+        "pagination": meta,
+        "total": meta["total"],
+        "page": meta["page"],
+        "per_page": meta["per_page"],
+        "pages": meta["pages"],
+    })
 
 
 @reports_bp.route("/cases/<case_id>/report", methods=["POST"])

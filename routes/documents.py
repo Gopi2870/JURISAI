@@ -6,7 +6,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 import config
 from auth import login_required
 from models import Case, Document, db
-from routes.helpers import get_json_body
+from routes.helpers import get_json_body, paginate_and_sort
 from services.storage_service import delete_stored_file, save_uploaded_file
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/api/documents")
@@ -27,8 +27,24 @@ def list_documents():
         query = query.filter_by(case_id=case_id)
     if category:
         query = query.filter_by(doc_category=category)
-    docs = query.order_by(Document.created_at.desc()).all()
-    return jsonify({"documents": [d.to_dict() for d in docs]})
+    docs, meta = paginate_and_sort(
+        query,
+        sort_columns={
+            "created_at": Document.created_at,
+            "original_name": Document.original_name,
+            "file_size": Document.file_size,
+            "doc_category": Document.doc_category,
+        },
+        default_sort="created_at",
+    )
+    return jsonify({
+        "documents": [d.to_dict() for d in docs],
+        "pagination": meta,
+        "total": meta["total"],
+        "page": meta["page"],
+        "per_page": meta["per_page"],
+        "pages": meta["pages"],
+    })
 
 
 @documents_bp.route("/upload", methods=["POST"])

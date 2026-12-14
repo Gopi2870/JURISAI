@@ -11,6 +11,7 @@ from orchestrator import LegalAidOrchestrator
 from routes.helpers import (
     get_json_body,
     notify_user,
+    paginate_and_sort,
     pop_session_orch,
     set_session_orch,
 )
@@ -38,8 +39,25 @@ def list_cases():
     if domain:
         query = query.filter_by(case_type=domain)
 
-    cases = query.order_by(Case.updated_at.desc()).all()
-    return jsonify({"cases": [c.to_dict() for c in cases]})
+    cases, meta = paginate_and_sort(
+        query,
+        sort_columns={
+            "updated_at": Case.updated_at,
+            "created_at": Case.created_at,
+            "title": Case.title,
+            "status": Case.status,
+            "urgency": Case.urgency,
+        },
+        default_sort="updated_at",
+    )
+    return jsonify({
+        "cases": [c.to_dict() for c in cases],
+        "pagination": meta,
+        "total": meta["total"],
+        "page": meta["page"],
+        "per_page": meta["per_page"],
+        "pages": meta["pages"],
+    })
 
 
 @cases_bp.route("", methods=["POST"])
