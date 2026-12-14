@@ -62,7 +62,7 @@ class OTPRecord(db.Model):
     __tablename__ = "otp_records"
 
     id         = db.Column(db.String(36), primary_key=True, default=_uuid)
-    user_id    = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False)
+    user_id    = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
     otp_code   = db.Column(db.String(10), nullable=False)
     purpose    = db.Column(db.String(30), default="password_reset")  # password_reset|verify_email
     expires_at = db.Column(db.DateTime, nullable=False)
@@ -76,15 +76,15 @@ class Case(db.Model):
     __tablename__ = "cases"
 
     id           = db.Column(db.String(36), primary_key=True, default=_uuid)
-    user_id      = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False)
+    user_id      = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
     title        = db.Column(db.String(255), nullable=False)
-    case_type    = db.Column(db.String(50), nullable=False)   # legal domain
+    case_type    = db.Column(db.String(50), nullable=False, index=True)   # legal domain
     country      = db.Column(db.String(100), nullable=True)
     state        = db.Column(db.String(100), nullable=True)
     language     = db.Column(db.String(50), default="English")
     urgency      = db.Column(db.String(20), default="medium")
     description  = db.Column(db.Text, nullable=True)
-    status       = db.Column(db.String(30), default="active")  # active|pending|complete|archived
+    status       = db.Column(db.String(30), default="active", index=True)  # active|pending|complete|archived
     intake_data  = db.Column(db.Text, nullable=True)    # JSON string
     research     = db.Column(db.Text, nullable=True)
     advice       = db.Column(db.Text, nullable=True)
@@ -132,8 +132,8 @@ class Document(db.Model):
     __tablename__ = "documents"
 
     id           = db.Column(db.String(36), primary_key=True, default=_uuid)
-    user_id      = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False)
-    case_id      = db.Column(db.String(36), db.ForeignKey("cases.id"), nullable=True)
+    user_id      = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
+    case_id      = db.Column(db.String(36), db.ForeignKey("cases.id"), nullable=True, index=True)
     filename     = db.Column(db.String(255), nullable=False)
     original_name = db.Column(db.String(255), nullable=False)
     file_type    = db.Column(db.String(20), nullable=False)
@@ -168,8 +168,8 @@ class Report(db.Model):
     __tablename__ = "reports"
 
     id          = db.Column(db.String(36), primary_key=True, default=_uuid)
-    case_id     = db.Column(db.String(36), db.ForeignKey("cases.id"), nullable=False)
-    user_id     = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False)
+    case_id     = db.Column(db.String(36), db.ForeignKey("cases.id"), nullable=False, index=True)
+    user_id     = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
     title       = db.Column(db.String(255), nullable=False)
     report_type = db.Column(db.String(30), default="full")  # full|summary|document_review
     file_path   = db.Column(db.String(512), nullable=True)
@@ -193,11 +193,11 @@ class Notification(db.Model):
     __tablename__ = "notifications"
 
     id         = db.Column(db.String(36), primary_key=True, default=_uuid)
-    user_id    = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False)
+    user_id    = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=False, index=True)
     title      = db.Column(db.String(255), nullable=False)
     message    = db.Column(db.Text, nullable=True)
     notif_type = db.Column(db.String(30), default="info")  # info|success|warning|error
-    is_read    = db.Column(db.Boolean, default=False)
+    is_read    = db.Column(db.Boolean, default=False, index=True)
     link       = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
 
@@ -220,12 +220,12 @@ class KnowledgeDoc(db.Model):
 
     id           = db.Column(db.String(36), primary_key=True, default=_uuid)
     title        = db.Column(db.String(255), nullable=False)
-    domain       = db.Column(db.String(50), nullable=True)
-    jurisdiction = db.Column(db.String(100), nullable=True)
+    domain       = db.Column(db.String(50), nullable=True, index=True)
+    jurisdiction = db.Column(db.String(100), nullable=True, index=True)
     doc_type     = db.Column(db.String(50), default="statute")  # statute|judgment|regulation|guideline
     content      = db.Column(db.Text, nullable=False)
     source_url   = db.Column(db.String(512), nullable=True)
-    added_by     = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=True)
+    added_by     = db.Column(db.String(36), db.ForeignKey("users.id"), nullable=True, index=True)
     created_at   = db.Column(db.DateTime, default=_now)
 
     def to_dict(self, brief=True):
