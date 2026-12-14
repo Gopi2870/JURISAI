@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 63
-- **PRs Merged:** 63
+- **PRs Created:** 64
+- **PRs Merged:** 64
 - **Current Phase:** Phase 7 — Advanced functionality (PR 61–70)
 
 ## PR Log
@@ -75,3 +75,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 61 | 7 | Add domain legal intake templates API and consultation UI hints | `feat/pr-061-domain-intake-templates` | `3ded458` | https://github.com/Gopi2870/JURISAI/pull/61 | 121 passed | Pass | Merged | +204/-3 |
 | 62 | 7 | Add legal document diff comparison engine and endpoint | `feat/pr-062-document-diff-comparison` | `6ccb487` | https://github.com/Gopi2870/JURISAI/pull/62 | 122 passed | Pass | Merged | +138/-2 |
 | 63 | 7 | Add drafted document DOCX, PDF, and TXT export | `feat/pr-063-draft-export-docx-pdf-txt` | `3617765` | https://github.com/Gopi2870/JURISAI/pull/63 | 123 passed | Pass | Merged | +134/-2 |
+| 64 | 7 | Add multi-language prompt localization and disclaimer i18n | `feat/pr-064-multilanguage-agent-localization` | `a5cc73e` | https://github.com/Gopi2870/JURISAI/pull/64 | 125 passed | Pass | Merged | +126/-6 |
