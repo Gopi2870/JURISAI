@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 67
-- **PRs Merged:** 67
+- **PRs Created:** 68
+- **PRs Merged:** 68
 - **Current Phase:** Phase 7 — Advanced functionality (PR 61–70)
 
 ## PR Log
@@ -79,3 +79,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 65 | 7 | Add Legal Aid directory and case resource matching API | `feat/pr-065-legal-aid-directory-and-matcher` | `18113a7` | https://github.com/Gopi2870/JURISAI/pull/65 | 126 passed | Pass | Merged | +205/-2 |
 | 66 | 7 | Add statute of limitations and filing window calculator | `feat/pr-066-statute-of-limitations-calculator` | `7d616fb` | https://github.com/Gopi2870/JURISAI/pull/66 | 127 passed | Pass | Merged | +180/-2 |
 | 67 | 7 | Add batch document upload and case evidence binder ZIP export | `feat/pr-067-batch-upload-and-evidence-binder` | `c4bfe60` | https://github.com/Gopi2870/JURISAI/pull/67 | 128 passed | Pass | Merged | +176/-27 |
+| 68 | 7 | Add UserPreference model, migration, and preferences API | `feat/pr-068-user-preferences-and-notification-settings` | `46454e7` | https://github.com/Gopi2870/JURISAI/pull/68 | 129 passed | Pass | Merged | +182/-3 |
