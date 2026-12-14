@@ -32,8 +32,14 @@ def app(tmp_path):
     config.UPLOAD_FOLDER = str(upload_dir)
     config.REPORTS_FOLDER = str(reports_dir)
 
-    flask_app = create_app()
-    flask_app.config["TESTING"] = True
+    flask_app = create_app(
+        "testing",
+        config_overrides={
+            "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_path}",
+            "UPLOAD_FOLDER": str(upload_dir),
+            "REPORTS_FOLDER": str(reports_dir),
+        },
+    )
 
     yield flask_app
 
