@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 85
-- **PRs Merged:** 85
+- **PRs Created:** 86
+- **PRs Merged:** 86
 - **Current Phase:** Phase 9 — Testing and performance (PR 81–90)
 
 ## PR Log
@@ -97,3 +97,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 83 | 9 | Add real PDF/DOCX/image extraction tests and pypdf support | `test/pr-083-document-parsers-real-artifacts` | `1408a36` | https://github.com/Gopi2870/JURISAI/pull/83 | 157 passed | Pass | Merged | +79/-4 |
 | 84 | 9 | Add thread-safe TTL cache with KB mutation invalidation | `perf/pr-084-ttl-response-query-cache` | `0ad30f0` | https://github.com/Gopi2870/JURISAI/pull/84 | 159 passed | Pass | Merged | +216/-10 |
 | 85 | 9 | Add O(1) batch resource counts and grouped analytics queries | `perf/pr-085-eager-loading-n-plus-one` | `75c3f96` | https://github.com/Gopi2870/JURISAI/pull/85 | 161 passed | Pass | Merged | +181/-13 |
+| 86 | 9 | Add ThreadPoolExecutor task queue and async report jobs API | `perf/pr-086-async-task-queue` | `8ba99cf` | https://github.com/Gopi2870/JURISAI/pull/86 | 163 passed | Pass | Merged | +190/-2 |
