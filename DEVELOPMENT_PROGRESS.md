@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 26
-- **PRs Merged:** 26
+- **PRs Created:** 27
+- **PRs Merged:** 27
 - **Current Phase:** Phase 3 — Frontend improvements (PR 21–30)
 
 ## PR Log
@@ -38,3 +38,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 24 | 3 | Session Expiry Handling, Upload Helper, and Form Validation | `feat/pr-024-session-expiry-and-form-validation` | `5d0a8cb` | https://github.com/Gopi2870/JURISAI/pull/24 | 63 passed | Pass | Merged | +72/-10 |
 | 25 | 3 | Consultation Chat Markdown Rendering and Quick-Reply Chips | `feat/pr-025-chat-ux-markdown-and-quick-replies` | `1c3cb0f` | https://github.com/Gopi2870/JURISAI/pull/25 | 64 passed | Pass | Merged | +51/-3 |
 | 26 | 3 | Case & Report Viewer UX Enhancements | `feat/pr-026-case-report-viewer-ux` | `50f4962` | https://github.com/Gopi2870/JURISAI/pull/26 | 65 passed | Pass | Merged | +59/-7 |
+| 27 | 3 | Document Contract Review & Compliance Modal UI | `feat/pr-027-document-contract-review-and-compliance-ui` | `f84ad40` | https://github.com/Gopi2870/JURISAI/pull/27 | 66 passed | Pass | Merged | +128/-19 |
