@@ -13,6 +13,7 @@ Endpoints grouped by blueprint:
 """
 
 import json
+import logging
 import os
 import uuid
 import threading
@@ -20,6 +21,7 @@ from datetime import datetime, timezone
 
 from flask import Flask, request, jsonify, send_from_directory, g
 from flask_cors import CORS
+from werkzeug.exceptions import BadRequest, HTTPException
 
 import config
 from models import db, User, Case, Document, Report, Notification, KnowledgeDoc
@@ -29,6 +31,13 @@ from auth import (
     generate_otp, verify_otp, is_valid_email,
 )
 from orchestrator import LegalAidOrchestrator
+from watsonx_client import WatsonXError
+
+logger = logging.getLogger(__name__)
+
+
+class InvalidJSONError(BadRequest):
+    """Raised when a request body contains malformed or non-object JSON."""
 
 # ── App factory ───────────────────────────────────────────────────────────────
 
@@ -75,6 +84,36 @@ def create_app():
         db.session.add(n)
         db.session.commit()
 
+    def _get_json_body() -> dict:
+        if not request.data or not request.data.strip():
+            return {}
+        try:
+            payload = request.get_json(force=True)
+        except BadRequest as exc:
+            raise InvalidJSONError("Invalid JSON body") from exc
+        if payload is None:
+            return {}
+        if not isinstance(payload, dict):
+            raise InvalidJSONError("JSON object expected")
+        return payload
+
+    @app.errorhandler(InvalidJSONError)
+    def handle_invalid_json(exc):
+        return jsonify({"error": exc.description}), 400
+
+    @app.errorhandler(HTTPException)
+    def handle_http_exception(exc):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": exc.description}), exc.code
+        return exc
+
+    @app.errorhandler(Exception)
+    def handle_unexpected_error(exc):
+        logger.exception("Unhandled error on %s %s: %s", request.method, request.path, exc)
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Internal server error"}), 500
+        return "Internal server error", 500
+
     # ─────────────────────────────────────────────────────────────────
     # Static UI
     # ─────────────────────────────────────────────────────────────────
@@ -94,7 +133,7 @@ def create_app():
 
     @app.route("/api/auth/signup", methods=["POST"])
     def signup():
-        data = request.get_json(force=True) or {}
+        data = _get_json_body()
         email     = (data.get("email") or "").strip().lower()
         password  = data.get("password", "")
         full_name = (data.get("full_name") or "").strip()
@@ -132,7 +171,7 @@ def create_app():
 
     @app.route("/api/auth/login", methods=["POST"])
     def login():
-        data     = request.get_json(force=True) or {}
+        data     = _get_json_body()
         email    = (data.get("email") or "").strip().lower()
         password = data.get("password", "")
 
@@ -157,7 +196,7 @@ def create_app():
     @app.route("/api/auth/google", methods=["POST"])
     def google_login():
         """Google OAuth — verify ID token from frontend."""
-        data     = request.get_json(force=True) or {}
+        data     = _get_json_body()
         id_token = data.get("id_token", "")
         if not id_token:
             return jsonify({"error": "id_token required"}), 400
@@ -197,7 +236,7 @@ def create_app():
 
     @app.route("/api/auth/forgot-password", methods=["POST"])
     def forgot_password():
-        data  = request.get_json(force=True) or {}
+        data  = _get_json_body()
         email = (data.get("email") or "").strip().lower()
         if not email:
             return jsonify({"error": "email required"}), 400
@@ -219,7 +258,7 @@ def create_app():
 
     @app.route("/api/auth/reset-password", methods=["POST"])
     def reset_password():
-        data         = request.get_json(force=True) or {}
+        data         = _get_json_body()
         user_id      = data.get("user_id", "")
         email        = (data.get("email") or "").strip().lower()
         otp_code     = data.get("otp", "")
@@ -323,7 +362,7 @@ def create_app():
     @app.route("/api/cases", methods=["POST"])
     @login_required
     def create_case():
-        data = request.get_json(force=True) or {}
+        data = _get_json_body()
         title = (data.get("title") or "").strip()
         case_type = (data.get("case_type") or "").strip().lower()
         urgency = (data.get("urgency") or "medium").strip().lower()
@@ -382,7 +421,7 @@ def create_app():
     @login_required
     def update_case(case_id):
         case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
-        data = request.get_json(force=True) or {}
+        data = _get_json_body()
         if "title" in data:
             title = (data["title"] or "").strip()
             if not title:
@@ -422,7 +461,7 @@ def create_app():
     @login_required
     def case_chat(case_id):
         case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
-        data    = request.get_json(force=True) or {}
+        data    = _get_json_body()
         message = (data.get("message") or "").strip()
         if not message:
             return jsonify({"error": "message required"}), 400
@@ -494,8 +533,12 @@ def create_app():
                 "outputs":  outputs,
             })
 
+        except WatsonXError as exc:
+            logger.warning("WatsonX error during case_chat %s: %s", case_id, exc)
+            return jsonify({"error": "AI service temporarily unavailable"}), 502
         except Exception as exc:
-            return jsonify({"error": str(exc)}), 500
+            logger.exception("Unexpected error during case_chat %s: %s", case_id, exc)
+            return jsonify({"error": "Internal server error"}), 500
 
 
     # ─────────────────────────────────────────────────────────────────
@@ -596,7 +639,7 @@ def create_app():
         if not doc.extracted_text:
             return jsonify({"error": "No text to review"}), 400
 
-        data       = request.get_json(force=True) or {}
+        data       = _get_json_body()
         party_role = data.get("party_role", "employee")
         jurisdiction = data.get("jurisdiction", "unspecified")
 
@@ -615,7 +658,7 @@ def create_app():
     @login_required
     def compliance_check(doc_id):
         doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
-        data         = request.get_json(force=True) or {}
+        data         = _get_json_body()
         jurisdiction = data.get("jurisdiction", "unspecified")
         domain       = data.get("domain", doc.doc_category)
         scenario     = data.get("scenario", "Document compliance review")
@@ -743,7 +786,7 @@ def create_app():
     @app.route("/api/assistant/chat", methods=["POST"])
     @login_required
     def assistant_chat():
-        data     = request.get_json(force=True) or {}
+        data     = _get_json_body()
         messages = data.get("messages", [])
         context  = data.get("context", {})
 
@@ -783,7 +826,7 @@ def create_app():
         user = db.session.get(User, user_id)
         if not user:
             return jsonify({"error": "User not found"}), 404
-        data = request.get_json(force=True) or {}
+        data = _get_json_body()
 
         if "role" in data:
             new_role = (data["role"] or "").strip().lower()
@@ -841,7 +884,7 @@ def create_app():
     @login_required
     @role_required("admin")
     def admin_add_knowledge():
-        data = request.get_json(force=True) or {}
+        data = _get_json_body()
         if not data.get("title") or not data.get("content"):
             return jsonify({"error": "title and content required"}), 400
         doc = KnowledgeDoc(
