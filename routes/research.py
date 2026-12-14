@@ -8,6 +8,7 @@ from agents.rag_agent import _retrieve_knowledge, run as rag_run
 from auth import login_required
 from models import db
 from routes.helpers import get_json_body
+from services.citation_verifier import verify_citations
 from services.safety_guard import sanitize_prompt_text
 from utils.validators import require_non_empty_str, validate_bool, validate_choice
 from watsonx_client import WatsonXError
@@ -53,3 +54,28 @@ def search_legal_research():
         "total_sources": len(sources),
         "brief": brief,
     })
+
+
+@research_bp.route("/verify-citations", methods=["POST"])
+@login_required
+def verify_research_citations():
+    """Verify statutory/case citations in legal text against provided or KB sources."""
+    data = get_json_body()
+    text = require_non_empty_str(data, "text", max_len=20000)
+
+    sources = data.get("sources")
+    if sources is not None and not isinstance(sources, list):
+        return jsonify({"error": "sources must be a list of source objects", "code": "VALIDATION_ERROR"}), 400
+
+    if sources is None:
+        query = (data.get("query") or "").strip()[:1000]
+        domain = ""
+        if data.get("domain"):
+            domain = validate_choice(data.get("domain"), config.LEGAL_DOMAINS, "domain")
+        jurisdiction = (data.get("jurisdiction") or "").strip()[:100]
+        if query or domain or jurisdiction:
+            sources = _retrieve_knowledge(domain, jurisdiction, db, query_text=query or text[:500])
+
+    result = verify_citations(text, kb_sources=sources)
+    return jsonify(result)
+
