@@ -14,7 +14,6 @@ Application factory assembling modular route Blueprints:
 
 import logging
 import os
-import threading
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -23,7 +22,6 @@ from werkzeug.exceptions import HTTPException
 import config
 from auth import hash_password
 from models import User, db
-from orchestrator import LegalAidOrchestrator
 from routes.admin import admin_bp
 from routes.assistant import assistant_bp
 from routes.auth import auth_bp
@@ -33,6 +31,7 @@ from routes.documents import documents_bp
 from routes.health import health_bp
 from routes.helpers import InvalidJSONError
 from routes.reports import reports_bp
+from services.session_store import SessionStore
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +64,11 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         _ensure_schema_columns()
         _seed_admin()
 
-    # In-memory active session orchestrators shared via app.extensions
-    _sessions: dict[str, LegalAidOrchestrator] = {}
-    app.extensions["sessions"] = _sessions
-    app.extensions["sessions_lock"] = threading.Lock()
+    # Bounded TTL/LRU store for active session orchestrators
+    app.extensions["session_store"] = SessionStore(
+        max_sessions=app.config.get("SESSION_MAX_COUNT", 500),
+        ttl_seconds=app.config.get("SESSION_TTL_SECONDS", 3600),
+    )
 
     for bp in (
         health_bp,
