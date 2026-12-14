@@ -31,6 +31,8 @@ class User(db.Model):
     provider_id   = db.Column(db.String(255), nullable=True)
     is_active     = db.Column(db.Boolean, default=True)
     is_verified   = db.Column(db.Boolean, default=False)
+    failed_login_attempts = db.Column(db.Integer, default=0, nullable=False)
+    locked_until  = db.Column(db.DateTime, nullable=True)
     avatar_url    = db.Column(db.String(512), nullable=True)
     created_at    = db.Column(db.DateTime, default=_now)
     last_login    = db.Column(db.DateTime, nullable=True)
@@ -67,6 +69,7 @@ class OTPRecord(db.Model):
     purpose    = db.Column(db.String(30), default="password_reset")  # password_reset|verify_email
     expires_at = db.Column(db.DateTime, nullable=False)
     used       = db.Column(db.Boolean, default=False)
+    attempts   = db.Column(db.Integer, default=0, nullable=False)
     created_at = db.Column(db.DateTime, default=_now)
 
 
