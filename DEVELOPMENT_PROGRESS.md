@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 55
-- **PRs Merged:** 55
+- **PRs Created:** 56
+- **PRs Merged:** 56
 - **Current Phase:** Phase 6 — Core functionality (PR 51–60)
 
 ## PR Log
@@ -67,3 +67,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 53 | 6 | Upgrade RAG retriever to TF-IDF cosine-similarity ranking | `core/pr-053-tfidf-rag-retriever` | `fac375b` | https://github.com/Gopi2870/JURISAI/pull/53 | 111 passed | Pass | Merged | +163/-8 |
 | 54 | 6 | Add idempotent starter Legal Knowledge Base seeder and admin endpoint | `core/pr-054-starter-knowledge-base-seeder` | `f14a557` | https://github.com/Gopi2870/JURISAI/pull/54 | 112 passed | Pass | Merged | +218/-2 |
 | 55 | 6 | Embed compliance and contract risk tables in PDF reports | `core/pr-055-enhanced-pdf-reports` | `7e30832` | https://github.com/Gopi2870/JURISAI/pull/55 | 114 passed | Pass | Merged | +166/-6 |
+| 56 | 6 | Add persistent AssistantThread model and thread endpoints | `core/pr-056-persistent-assistant-threads` | `7afa025` | https://github.com/Gopi2870/JURISAI/pull/56 | 115 passed | Pass | Merged | +226/-4 |
