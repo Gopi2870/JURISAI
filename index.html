@@ -1181,7 +1181,7 @@ async function generatePdfReport() {
     hideLoading();
     if (r.pdf_ready) {
       showToast('PDF report ready! Downloading…','success');
-      window.open(`/api/reports/${r.report.id}/download`,'_blank');
+      await downloadReport(r.report.id);
     } else {
       showToast('Report saved (PDF generation requires reportlab package)','info');
     }
@@ -1399,7 +1399,7 @@ function renderReports(reports) {
       <td><span class="tag tag-blue">${capitalize(r.report_type)}</span></td>
       <td style="color:var(--muted)">${fmtDate(r.created_at)}</td>
       <td><div style="display:flex;gap:6px">
-        ${r.file_path?`<a href="/api/reports/${r.id}/download" target="_blank" class="btn btn-ghost btn-sm">&#11015; PDF</a>`:''}
+        ${r.file_path?`<button class="btn btn-ghost btn-sm" onclick="downloadReport('${r.id}')">&#11015; PDF</button>`:''}
         <button class="btn btn-danger btn-sm" onclick="deleteReport('${r.id}')">&#128465;</button>
       </div></td>
     </tr>`).join('');
@@ -1408,6 +1408,29 @@ function renderReports(reports) {
 function filterReports() {
   const q = (document.getElementById('report-search').value||'').toLowerCase();
   renderReports(_allReports.filter(r=>r.title.toLowerCase().includes(q)));
+}
+
+async function downloadReport(id) {
+  try {
+    const resp = await fetch(`${API}/reports/${id}/download`, {
+      headers: { 'Authorization': 'Bearer ' + _token }
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.error || `HTTP ${resp.status}`);
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `legal_aid_report_${id.slice(0, 8)}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    showToast('Download failed: ' + e.message, 'error');
+  }
 }
 
 async function deleteReport(id) {
