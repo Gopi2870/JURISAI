@@ -5,84 +5,9 @@ Retrieves relevant knowledge from the local database first,
 then synthesises with WatsonX to produce cited legal research.
 """
 
-import math
-import re
-from collections import Counter
-
 import watsonx_client
+from services.hybrid_retriever import rank_documents
 from services.i18n import language_prompt_directive
-
-_STOPWORDS = {
-    "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
-    "have", "has", "had", "not", "but", "can", "all", "any", "into", "under",
-    "about", "which", "when", "where", "your", "their", "they", "will", "what",
-}
-
-
-def _tokenize(text: str) -> list[str]:
-    return [tok for tok in re.findall(r"[a-z0-9]{2,}", (text or "").lower()) if tok not in _STOPWORDS]
-
-
-def rank_documents(
-    query_text: str,
-    docs: list,
-    domain: str = "",
-    jurisdiction: str = "",
-    top_k: int = 5,
-) -> list[dict]:
-    """Rank KnowledgeDoc candidates by TF-IDF cosine similarity plus metadata boosts."""
-    if not docs:
-        return []
-
-    q_tokens = _tokenize(f"{query_text} {domain} {jurisdiction}")
-    doc_tokens_list = [_tokenize(f"{d.title} {d.content}") for d in docs]
-
-    n_docs = len(docs)
-    df: Counter[str] = Counter()
-    for tokens in doc_tokens_list:
-        df.update(set(tokens))
-
-    idf = {term: math.log((n_docs + 1) / (freq + 1)) + 1.0 for term, freq in df.items()}
-
-    def _tfidf_vec(tokens: list[str]) -> dict[str, float]:
-        if not tokens:
-            return {}
-        counts = Counter(tokens)
-        total = len(tokens)
-        return {t: (c / total) * idf.get(t, 1.0) for t, c in counts.items()}
-
-    def _cosine(v1: dict[str, float], v2: dict[str, float]) -> float:
-        if not v1 or not v2:
-            return 0.0
-        dot = sum(w * v2.get(t, 0.0) for t, w in v1.items())
-        n1 = math.sqrt(sum(w * w for w in v1.values()))
-        n2 = math.sqrt(sum(w * w for w in v2.values()))
-        return dot / (n1 * n2) if n1 and n2 else 0.0
-
-    q_vec = _tfidf_vec(q_tokens)
-    scored: list[tuple[float, dict]] = []
-    dom_l = (domain or "").strip().lower()
-    jur_l = (jurisdiction or "").strip().lower()
-
-    for doc, tokens in zip(docs, doc_tokens_list):
-        d_vec = _tfidf_vec(tokens)
-        score = _cosine(q_vec, d_vec)
-        if dom_l and (doc.domain or "").strip().lower() == dom_l:
-            score += 0.15
-        if jur_l and jur_l in (doc.jurisdiction or "").strip().lower():
-            score += 0.10
-        scored.append((
-            score,
-            {
-                "title": doc.title,
-                "content": (doc.content or "")[:800],
-                "source": doc.source_url or "Internal KB",
-                "score": round(score, 4),
-            },
-        ))
-
-    scored.sort(key=lambda pair: pair[0], reverse=True)
-    return [item for _, item in scored[:top_k]]
 
 
 def _retrieve_knowledge(domain: str, jurisdiction: str, db, query_text: str = "") -> list[dict]:
