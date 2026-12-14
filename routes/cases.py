@@ -7,7 +7,7 @@ from flask import Blueprint, Response, current_app, g, jsonify, request
 
 import config
 from auth import login_required
-from models import Case, CaseNote, db
+from models import Case, CaseDeadline, CaseNote, db
 from orchestrator import LegalAidOrchestrator
 from routes.helpers import (
     get_json_body,
@@ -334,3 +334,101 @@ def export_case(case_id):
         mimetype="application/json",
         headers={"Content-Disposition": f'attachment; filename="case_{case.id[:8]}.json"'},
     )
+
+
+def _parse_due_date(raw: str) -> datetime:
+    text = (raw or "").strip()
+    if not text:
+        raise ValidationError("due_date is required", code="MISSING_FIELD", field="due_date")
+    try:
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError as exc:
+        raise ValidationError(
+            "Invalid due_date ISO-8601 format",
+            code="INVALID_DATE",
+            field="due_date",
+        ) from exc
+
+
+@cases_bp.route("/deadlines/upcoming", methods=["GET"])
+@login_required
+def list_upcoming_deadlines():
+    """Return pending deadlines owned by current user ordered by earliest due_date."""
+    deadlines = (
+        CaseDeadline.query.filter_by(user_id=g.current_user.id, status="pending")
+        .order_by(CaseDeadline.due_date.asc())
+        .all()
+    )
+    return jsonify({"deadlines": [d.to_dict() for d in deadlines], "total": len(deadlines)})
+
+
+@cases_bp.route("/<case_id>/deadlines", methods=["GET"])
+@login_required
+def list_case_deadlines(case_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    items = CaseDeadline.query.filter_by(case_id=case.id).order_by(CaseDeadline.due_date.asc()).all()
+    return jsonify({"deadlines": [d.to_dict() for d in items]})
+
+
+@cases_bp.route("/<case_id>/deadlines", methods=["POST"])
+@login_required
+def create_case_deadline(case_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    data = get_json_body()
+    title = require_non_empty_str(data, "title", max_len=255)
+    due_dt = _parse_due_date(str(data.get("due_date") or ""))
+    priority = validate_choice(data.get("priority"), config.URGENCY_LEVELS, "priority", default="medium")
+    notes = (data.get("notes") or "").strip() or None
+
+    deadline = CaseDeadline(
+        case_id=case.id,
+        user_id=g.current_user.id,
+        title=title,
+        due_date=due_dt,
+        priority=priority,
+        status="pending",
+        notes=notes,
+    )
+    db.session.add(deadline)
+    db.session.commit()
+    notify_user(
+        g.current_user.id,
+        "Deadline added",
+        f"'{title}' due {due_dt.strftime('%Y-%m-%d')} for case '{case.title}'.",
+        "info",
+        f"/cases/{case.id}",
+    )
+    return jsonify({"deadline": deadline.to_dict()}), 201
+
+
+@cases_bp.route("/<case_id>/deadlines/<deadline_id>", methods=["PATCH"])
+@login_required
+def update_case_deadline(case_id, deadline_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    dl = CaseDeadline.query.filter_by(id=deadline_id, case_id=case.id).first_or_404()
+    data = get_json_body()
+    if "title" in data:
+        dl.title = require_non_empty_str(data, "title", max_len=255, message="title cannot be empty")
+    if "due_date" in data:
+        dl.due_date = _parse_due_date(str(data.get("due_date") or ""))
+    if "priority" in data:
+        dl.priority = validate_choice(data["priority"], config.URGENCY_LEVELS, "priority")
+    if "status" in data:
+        dl.status = validate_choice(data["status"], ("pending", "completed", "missed"), "status")
+    if "notes" in data:
+        dl.notes = (data["notes"] or "").strip() or None
+    db.session.commit()
+    return jsonify({"deadline": dl.to_dict()})
+
+
+@cases_bp.route("/<case_id>/deadlines/<deadline_id>", methods=["DELETE"])
+@login_required
+def delete_case_deadline(case_id, deadline_id):
+    case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
+    dl = CaseDeadline.query.filter_by(id=deadline_id, case_id=case.id).first_or_404()
+    db.session.delete(dl)
+    db.session.commit()
+    return jsonify({"deleted": deadline_id})
