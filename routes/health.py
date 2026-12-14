@@ -1,7 +1,11 @@
 """Static UI and health check Blueprint."""
 
-from flask import Blueprint, jsonify, render_template
+import os
+from flask import Blueprint, current_app, jsonify, render_template
+from sqlalchemy import text
 
+import config
+from models import db
 from routes.helpers import active_session_count
 
 health_bp = Blueprint("health", __name__)
@@ -16,3 +20,43 @@ def serve_ui():
 @health_bp.route("/api/health")
 def health():
     return jsonify({"status": "ok", "active_sessions": active_session_count()})
+
+
+@health_bp.route("/api/health/live")
+def health_live():
+    """Lightweight liveness probe confirming the WSGI process is responsive."""
+    return jsonify({"status": "alive"})
+
+
+@health_bp.route("/api/health/ready")
+def health_ready():
+    """Readiness probe verifying DB connectivity and writable artifact directories."""
+    checks: dict[str, str] = {}
+    healthy = True
+
+    try:
+        db.session.execute(text("SELECT 1"))
+        checks["database"] = "ok"
+    except Exception as exc:
+        healthy = False
+        checks["database"] = f"error: {type(exc).__name__}"
+
+    upload_dir = current_app.config.get("UPLOAD_FOLDER", config.UPLOAD_FOLDER)
+    reports_dir = current_app.config.get("REPORTS_FOLDER", config.REPORTS_FOLDER)
+    if (
+        os.path.isdir(upload_dir)
+        and os.access(upload_dir, os.W_OK)
+        and os.path.isdir(reports_dir)
+        and os.access(reports_dir, os.W_OK)
+    ):
+        checks["storage"] = "ok"
+    else:
+        healthy = False
+        checks["storage"] = "error: storage directories unavailable"
+
+    status_code = 200 if healthy else 503
+    return jsonify({
+        "status": "ready" if healthy else "degraded",
+        "checks": checks,
+        "active_sessions": active_session_count(),
+    }), status_code
