@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 52
-- **PRs Merged:** 52
+- **PRs Created:** 53
+- **PRs Merged:** 53
 - **Current Phase:** Phase 6 — Core functionality (PR 51–60)
 
 ## PR Log
@@ -64,3 +64,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 50 | 5 | Add OWASP Top 10 security verification suite | `sec/pr-050-owasp-security-suite` | `07d78a1` | https://github.com/Gopi2870/JURISAI/pull/50 | 105 passed | Pass | Merged | +86/-2 |
 | 51 | 6 | Add validated case workflow stage state-machine and advance endpoint | `core/pr-051-case-stage-state-machine` | `26ba3a2` | https://github.com/Gopi2870/JURISAI/pull/51 | 107 passed | Pass | Merged | +154/-4 |
 | 52 | 6 | Inject linked case documents into agent consultation pipeline | `core/pr-052-case-document-context-injection` | `e7cdada` | https://github.com/Gopi2870/JURISAI/pull/52 | 109 passed | Pass | Merged | +144/-6 |
+| 53 | 6 | Upgrade RAG retriever to TF-IDF cosine-similarity ranking | `core/pr-053-tfidf-rag-retriever` | `fac375b` | https://github.com/Gopi2870/JURISAI/pull/53 | 111 passed | Pass | Merged | +163/-8 |
