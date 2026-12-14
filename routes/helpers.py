@@ -3,7 +3,7 @@
 from flask import current_app, request
 from werkzeug.exceptions import BadRequest
 
-from models import Notification, db
+from services.notification_service import create_notification
 from services.session_store import SessionStore
 
 
@@ -28,15 +28,7 @@ def get_json_body() -> dict:
 
 def notify_user(user_id: str, title: str, message: str, notif_type: str = "info", link: str | None = None) -> None:
     """Persist an in-app notification for a user."""
-    notif = Notification(
-        user_id=user_id,
-        title=title,
-        message=message,
-        notif_type=notif_type,
-        link=link,
-    )
-    db.session.add(notif)
-    db.session.commit()
+    create_notification(user_id, title, message, notif_type=notif_type, link=link)
 
 
 def _get_session_store() -> SessionStore:

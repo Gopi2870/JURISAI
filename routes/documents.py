@@ -1,14 +1,13 @@
 """Document upload, parsing, analysis, contract review, and compliance Blueprint (/api/documents/*)."""
 
 import json
-import os
-import uuid
 from flask import Blueprint, current_app, g, jsonify, request
 
 import config
 from auth import login_required
 from models import Case, Document, db
 from routes.helpers import get_json_body
+from services.storage_service import delete_stored_file, save_uploaded_file
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/api/documents")
 
@@ -58,12 +57,7 @@ def upload_document():
         return jsonify({"error": f"File type .{ext} not allowed"}), 400
 
     upload_dir = _upload_folder()
-    os.makedirs(upload_dir, exist_ok=True)
-    safe_name = f"{uuid.uuid4()}.{ext}"
-    save_path = os.path.join(upload_dir, safe_name)
-    file.save(save_path)
-
-    file_size = os.path.getsize(save_path)
+    safe_name, save_path, file_size = save_uploaded_file(file, upload_dir, ext)
 
     from agents.document_parser_agent import extract_text
 
@@ -153,12 +147,7 @@ def compliance_check(doc_id):
 @login_required
 def delete_document(doc_id):
     doc = Document.query.filter_by(id=doc_id, user_id=g.current_user.id).first_or_404()
-    try:
-        path = os.path.join(_upload_folder(), doc.filename)
-        if os.path.exists(path):
-            os.remove(path)
-    except Exception:
-        pass
+    delete_stored_file(_upload_folder(), doc.filename)
     db.session.delete(doc)
     db.session.commit()
     return jsonify({"deleted": doc_id})

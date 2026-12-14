@@ -8,6 +8,7 @@ import config
 from auth import login_required
 from models import Case, Report, db
 from routes.helpers import notify_user
+from services.storage_service import delete_stored_file, resolve_safe_path
 
 reports_bp = Blueprint("reports", __name__, url_prefix="/api")
 
@@ -57,7 +58,7 @@ def generate_report(case_id):
     reports_dir = _reports_folder()
     os.makedirs(reports_dir, exist_ok=True)
     pdf_name = f"report_{report.id}.pdf"
-    pdf_path = os.path.join(reports_dir, pdf_name)
+    pdf_path = resolve_safe_path(reports_dir, pdf_name)
     ok = generate_pdf(report_text, case.title, g.current_user.full_name, pdf_path)
     if ok:
         report.file_path = pdf_name
@@ -96,13 +97,8 @@ def download_report(report_id):
 @login_required
 def delete_report(report_id):
     report = Report.query.filter_by(id=report_id, user_id=g.current_user.id).first_or_404()
-    try:
-        if report.file_path:
-            p = os.path.join(_reports_folder(), report.file_path)
-            if os.path.exists(p):
-                os.remove(p)
-    except Exception:
-        pass
+    if report.file_path:
+        delete_stored_file(_reports_folder(), report.file_path)
     db.session.delete(report)
     db.session.commit()
     return jsonify({"deleted": report_id})
