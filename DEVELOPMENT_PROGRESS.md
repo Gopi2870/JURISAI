@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 13
-- **PRs Merged:** 13
+- **PRs Created:** 14
+- **PRs Merged:** 14
 - **Current Phase:** Phase 2 — Backend architecture (PR 11–20)
 
 ## PR Log
@@ -25,3 +25,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 11 | 2 | Environment-specific Config classes and configurable app factory | `arch/pr-011-environment-config-classes` | `d4e11fd` | https://github.com/Gopi2870/JURISAI/pull/11 | 41 passed | Pass | Merged | +123/-18 |
 | 12 | 2 | Extract Auth and Dashboard Flask Blueprints | `arch/pr-012-auth-dashboard-blueprints` | `508d248` | https://github.com/Gopi2870/JURISAI/pull/12 | 43 passed | Pass | Merged | +317/-236 |
 | 13 | 2 | Extract Cases and Consultation Chat Blueprint | `arch/pr-013-cases-blueprint` | `6e8da71` | https://github.com/Gopi2870/JURISAI/pull/13 | 44 passed | Pass | Merged | +299/-224 |
+| 14 | 2 | Extract Documents Blueprint into routes/documents.py | `arch/pr-014-documents-blueprint` | `97fe995` | https://github.com/Gopi2870/JURISAI/pull/14 | 45 passed | Pass | Merged | +207/-150 |

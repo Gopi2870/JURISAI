@@ -12,7 +12,6 @@ Endpoints grouped by blueprint:
   /api/health      — health check
 """
 
-import json
 import logging
 import os
 import threading
@@ -25,11 +24,13 @@ import config
 from models import db, User, Case, Document, Report, KnowledgeDoc
 from auth import hash_password, login_required, role_required
 from orchestrator import LegalAidOrchestrator
+from routes.assistant import assistant_bp
 from routes.auth import auth_bp
 from routes.cases import cases_bp
 from routes.dashboard import dashboard_bp
 from routes.documents import documents_bp
-from routes.helpers import InvalidJSONError, active_session_count, get_json_body, notify_user
+from routes.helpers import InvalidJSONError, active_session_count, get_json_body
+from routes.reports import reports_bp
 
 logger = logging.getLogger(__name__)
 
@@ -68,19 +69,14 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(cases_bp)
     app.register_blueprint(documents_bp)
+    app.register_blueprint(reports_bp)
+    app.register_blueprint(assistant_bp)
 
     # In-memory active session orchestrators shared via app.extensions
     _sessions: dict[str, LegalAidOrchestrator] = {}
     _lock = threading.Lock()
     app.extensions["sessions"] = _sessions
     app.extensions["sessions_lock"] = _lock
-
-    # ─────────────────────────────────────────────────────────────────
-    # Helpers
-    # ─────────────────────────────────────────────────────────────────
-
-    def _notify(user_id, title, message, notif_type="info", link=None):
-        notify_user(user_id, title, message, notif_type=notif_type, link=link)
 
     def _get_json_body() -> dict:
         return get_json_body()
@@ -114,116 +110,6 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     @app.route("/api/health")
     def health():
         return jsonify({"status": "ok", "active_sessions": active_session_count()})
-
-    # ─────────────────────────────────────────────────────────────────
-    # REPORTS
-    # ─────────────────────────────────────────────────────────────────
-
-    @app.route("/api/reports", methods=["GET"])
-    @login_required
-    def list_reports():
-        reports = Report.query.filter_by(user_id=g.current_user.id).order_by(Report.created_at.desc()).all()
-        return jsonify({"reports": [r.to_dict() for r in reports]})
-
-
-    @app.route("/api/cases/<case_id>/report", methods=["POST"])
-    @login_required
-    def generate_report(case_id):
-        case = Case.query.filter_by(id=case_id, user_id=g.current_user.id).first_or_404()
-
-        if not case.research or not case.advice:
-            return jsonify({"error": "Case consultation must be complete before generating a report"}), 400
-
-        intake_data = json.loads(case.intake_data) if case.intake_data else {}
-
-        from agents.report_generator import generate_report_content, generate_pdf
-        report_text = generate_report_content(
-            case_title     = case.title,
-            case_type      = case.case_type,
-            jurisdiction   = f"{case.country or ''}, {case.state or ''}".strip(", ") or "unspecified",
-            intake_data    = intake_data,
-            research       = case.research,
-            advice         = case.advice,
-        )
-
-        # Save report record
-        report = Report(
-            case_id     = case.id,
-            user_id     = g.current_user.id,
-            title       = f"Legal Aid Report — {case.title}",
-            report_type = "full",
-            content     = json.dumps({"text": report_text}),
-        )
-        db.session.add(report)
-        db.session.flush()  # get report.id
-
-        # Generate PDF
-        pdf_name = f"report_{report.id}.pdf"
-        pdf_path = os.path.join(config.REPORTS_FOLDER, pdf_name)
-        ok = generate_pdf(report_text, case.title, g.current_user.full_name, pdf_path)
-        if ok:
-            report.file_path = pdf_name
-
-        db.session.commit()
-
-        _notify(g.current_user.id, "Report ready 📄",
-                f"Your report for '{case.title}' is ready to download.", "success")
-
-        return jsonify({
-            "report":   report.to_dict(),
-            "content":  report_text,
-            "pdf_ready": ok,
-        }), 201
-
-
-    @app.route("/api/reports/<report_id>/download", methods=["GET"])
-    @login_required
-    def download_report(report_id):
-        report = Report.query.filter_by(id=report_id, user_id=g.current_user.id).first_or_404()
-        if not report.file_path:
-            return jsonify({"error": "PDF not available"}), 404
-        return send_from_directory(
-            os.path.abspath(config.REPORTS_FOLDER),
-            report.file_path,
-            as_attachment=True,
-            download_name=f"legal_aid_report_{report_id[:8]}.pdf",
-        )
-
-
-    @app.route("/api/reports/<report_id>", methods=["DELETE"])
-    @login_required
-    def delete_report(report_id):
-        report = Report.query.filter_by(id=report_id, user_id=g.current_user.id).first_or_404()
-        try:
-            if report.file_path:
-                p = os.path.join(config.REPORTS_FOLDER, report.file_path)
-                if os.path.exists(p):
-                    os.remove(p)
-        except Exception:
-            pass
-        db.session.delete(report)
-        db.session.commit()
-        return jsonify({"deleted": report_id})
-
-
-    # ─────────────────────────────────────────────────────────────────
-    # LEGAL ASSISTANT (Conversational Q&A)
-    # ─────────────────────────────────────────────────────────────────
-
-    @app.route("/api/assistant/chat", methods=["POST"])
-    @login_required
-    def assistant_chat():
-        data     = _get_json_body()
-        messages = data.get("messages", [])
-        context  = data.get("context", {})
-
-        if not messages:
-            return jsonify({"error": "messages required"}), 400
-
-        from agents.legal_assistant_agent import chat as assistant_chat_fn
-        reply = assistant_chat_fn(messages, context)
-        return jsonify({"reply": reply})
-
 
     # ─────────────────────────────────────────────────────────────────
     # ADMIN ROUTES
