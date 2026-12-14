@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 24
-- **PRs Merged:** 24
+- **PRs Created:** 25
+- **PRs Merged:** 25
 - **Current Phase:** Phase 3 — Frontend improvements (PR 21–30)
 
 ## PR Log
@@ -36,3 +36,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 22 | 3 | Modularize Frontend JS by Domain and Restrict Signup Roles | `feat/pr-022-modularize-frontend-js-and-signup-roles` | `8905624` | https://github.com/Gopi2870/JURISAI/pull/22 | 58 passed | Pass | Merged | +942/-911 |
 | 23 | 3 | Implement Profile Management and Password Change Flow | `feat/pr-023-profile-management-and-password-change` | `e9efa94` | https://github.com/Gopi2870/JURISAI/pull/23 | 61 passed | Pass | Merged | +135/-3 |
 | 24 | 3 | Session Expiry Handling, Upload Helper, and Form Validation | `feat/pr-024-session-expiry-and-form-validation` | `5d0a8cb` | https://github.com/Gopi2870/JURISAI/pull/24 | 63 passed | Pass | Merged | +72/-10 |
+| 25 | 3 | Consultation Chat Markdown Rendering and Quick-Reply Chips | `feat/pr-025-chat-ux-markdown-and-quick-replies` | `1c3cb0f` | https://github.com/Gopi2870/JURISAI/pull/25 | 64 passed | Pass | Merged | +51/-3 |
