@@ -4,8 +4,8 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 65
-- **PRs Merged:** 65
+- **PRs Created:** 66
+- **PRs Merged:** 66
 - **Current Phase:** Phase 7 — Advanced functionality (PR 61–70)
 
 ## PR Log
@@ -77,3 +77,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 63 | 7 | Add drafted document DOCX, PDF, and TXT export | `feat/pr-063-draft-export-docx-pdf-txt` | `3617765` | https://github.com/Gopi2870/JURISAI/pull/63 | 123 passed | Pass | Merged | +134/-2 |
 | 64 | 7 | Add multi-language prompt localization and disclaimer i18n | `feat/pr-064-multilanguage-agent-localization` | `a5cc73e` | https://github.com/Gopi2870/JURISAI/pull/64 | 125 passed | Pass | Merged | +126/-6 |
 | 65 | 7 | Add Legal Aid directory and case resource matching API | `feat/pr-065-legal-aid-directory-and-matcher` | `18113a7` | https://github.com/Gopi2870/JURISAI/pull/65 | 126 passed | Pass | Merged | +205/-2 |
+| 66 | 7 | Add statute of limitations and filing window calculator | `feat/pr-066-statute-of-limitations-calculator` | `7d616fb` | https://github.com/Gopi2870/JURISAI/pull/66 | 127 passed | Pass | Merged | +180/-2 |
