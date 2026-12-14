@@ -36,6 +36,7 @@ from routes.health import health_bp
 from routes.helpers import InvalidJSONError
 from routes.knowledge import knowledge_bp
 from routes.reports import reports_bp
+from services.rate_limiter import register_rate_limiter
 from services.session_store import SessionStore
 from utils.validators import ValidationError
 
@@ -84,6 +85,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         max_sessions=app.config.get("SESSION_MAX_COUNT", 500),
         ttl_seconds=app.config.get("SESSION_TTL_SECONDS", 3600),
     )
+    register_rate_limiter(app)
 
     for bp in (
         health_bp,

@@ -73,6 +73,9 @@ class BaseConfig:
     REPORTS_FOLDER = REPORTS_FOLDER
     EXPOSE_DEV_OTP = EXPOSE_DEV_OTP
     APP_ENV = APP_ENV
+    RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in ("1", "true", "yes")
+    RATE_LIMIT_API_PER_MIN = int(os.getenv("RATE_LIMIT_API_PER_MIN", "120"))
+    RATE_LIMIT_AUTH_PER_MIN = int(os.getenv("RATE_LIMIT_AUTH_PER_MIN", "20"))
 
 
 class DevelopmentConfig(BaseConfig):
@@ -90,6 +93,7 @@ class TestingConfig(BaseConfig):
     APP_ENV = "testing"
     SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite:///:memory:")
     EXPOSE_DEV_OTP = False
+    RATE_LIMIT_ENABLED = False
 
 
 class ProductionConfig(BaseConfig):
