@@ -19,6 +19,7 @@ from auth import (
 )
 from models import User, db
 from routes.helpers import get_json_body, notify_user
+from services.audit_service import record_audit_event
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -98,6 +99,7 @@ def login():
         if user.failed_login_attempts >= getattr(config, "MAX_LOGIN_ATTEMPTS", 5):
             user.locked_until = now + timedelta(minutes=getattr(config, "LOCKOUT_MINUTES", 15))
         db.session.commit()
+        record_audit_event("auth.login_failed", user_id=user.id, resource_type="user", resource_id=user.id)
         return jsonify({"error": "Invalid email or password"}), 401
 
     if not user.is_active:
@@ -107,6 +109,7 @@ def login():
     user.locked_until = None
     user.last_login = now
     db.session.commit()
+    record_audit_event("auth.login", user_id=user.id, resource_type="user", resource_id=user.id)
 
     token, refresh_token = create_token_pair(user.id, user.role)
     return jsonify({"token": token, "refresh_token": refresh_token, "user": user.to_dict()})
@@ -280,6 +283,7 @@ def change_password():
 
     user.password_hash = hash_password(new_password)
     db.session.commit()
+    record_audit_event("auth.password_changed", user_id=user.id, resource_type="user", resource_id=user.id)
     return jsonify({"message": "Password updated successfully."})
 
 
@@ -331,6 +335,7 @@ def logout():
     else:
         expires_at = datetime.now(timezone.utc)
     revoke_token(jti, g.current_user.id, expires_at, token_type="access")
+    record_audit_event("auth.logout", user_id=g.current_user.id, resource_type="user", resource_id=g.current_user.id)
 
     data = get_json_body()
     refresh_jwt = (data.get("refresh_token") or "").strip()
