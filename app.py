@@ -97,7 +97,7 @@ def create_app():
         email     = (data.get("email") or "").strip().lower()
         password  = data.get("password", "")
         full_name = (data.get("full_name") or "").strip()
-        role      = data.get("role", "citizen")
+        role = (data.get("role") or "citizen").strip().lower()
 
         if not email or not password or not full_name:
             return jsonify({"error": "email, password, and full_name are required"}), 400
@@ -105,8 +105,10 @@ def create_app():
             return jsonify({"error": "Invalid email address"}), 400
         if len(password) < 8:
             return jsonify({"error": "Password must be at least 8 characters"}), 400
-        if role not in config.USER_ROLES:
-            role = "citizen"
+        if role == "admin":
+            return jsonify({"error": "Admin accounts cannot be self-registered"}), 403
+        if role not in config.PUBLIC_SIGNUP_ROLES:
+            return jsonify({"error": f"Invalid role. Allowed roles: {', '.join(config.PUBLIC_SIGNUP_ROLES)}"}), 400
         if User.query.filter_by(email=email).first():
             return jsonify({"error": "An account with this email already exists"}), 409
 
@@ -205,32 +207,34 @@ def create_app():
             return jsonify({"message": "If that email exists, an OTP has been sent."}), 200
 
         otp = generate_otp(user.id, "password_reset")
-        # In production: send via email service. For now return in response (dev mode).
-        return jsonify({
-            "message": "OTP generated. In production this is sent via email.",
-            "otp": otp,          # remove this line in production!
-            "user_id": user.id,
-        })
+        if config.EXPOSE_DEV_OTP or app.config.get("EXPOSE_DEV_OTP"):
+            return jsonify({
+                "message": "OTP generated (development mode).",
+                "otp": otp,
+                "user_id": user.id,
+            })
+        return jsonify({"message": "If that email exists, an OTP has been sent."}), 200
 
 
     @app.route("/api/auth/reset-password", methods=["POST"])
     def reset_password():
-        data        = request.get_json(force=True) or {}
-        user_id     = data.get("user_id", "")
-        otp_code    = data.get("otp", "")
+        data         = request.get_json(force=True) or {}
+        user_id      = data.get("user_id", "")
+        email        = (data.get("email") or "").strip().lower()
+        otp_code     = data.get("otp", "")
         new_password = data.get("new_password", "")
 
-        if not all([user_id, otp_code, new_password]):
-            return jsonify({"error": "user_id, otp, and new_password required"}), 400
+        if not otp_code or not new_password or (not user_id and not email):
+            return jsonify({"error": "email (or user_id), otp, and new_password required"}), 400
         if len(new_password) < 8:
             return jsonify({"error": "Password must be at least 8 characters"}), 400
 
-        if not verify_otp(user_id, otp_code, "password_reset"):
+        user = db.session.get(User, user_id) if user_id else User.query.filter_by(email=email).first()
+        if not user:
             return jsonify({"error": "Invalid or expired OTP"}), 400
 
-        user = db.session.get(User, user_id)
-        if not user:
-            return jsonify({"error": "User not found"}), 404
+        if not verify_otp(user.id, otp_code, "password_reset"):
+            return jsonify({"error": "Invalid or expired OTP"}), 400
 
         user.password_hash = hash_password(new_password)
         db.session.commit()

@@ -730,6 +730,7 @@ let _allDocs   = [];
 let _allReports = [];
 let _assistantHistory = [];
 let _forgotUserId = '';
+let _forgotEmail  = '';
 let _dark = localStorage.getItem('la_dark') === '1';
 
 // ═══════════════════════════════════════════════════════
@@ -842,6 +843,7 @@ async function doForgotPassword() {
   try {
     const r = await apiFetch('/auth/forgot-password','POST',{email},false);
     _forgotUserId = r.user_id || '';
+    _forgotEmail  = email;
     hideLoading();
     document.getElementById('forgot-step1').style.display = 'none';
     document.getElementById('forgot-step2').style.display = 'block';
@@ -855,7 +857,7 @@ async function doResetPassword() {
   if (!otp || !pass) return setErr('fp-err2','OTP and new password required');
   showLoading('Resetting password…');
   try {
-    await apiFetch('/auth/reset-password','POST',{user_id:_forgotUserId,otp,new_password:pass},false);
+    await apiFetch('/auth/reset-password','POST',{user_id:_forgotUserId,email:_forgotEmail,otp,new_password:pass},false);
     hideLoading(); showToast('Password reset! Please sign in.','success');
     showAuthTab('login');
   } catch(e) { hideLoading(); setErr('fp-err2',e.message); }
