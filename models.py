@@ -304,3 +304,16 @@ class AuditLog(db.Model):
             "details": parsed_details,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+# ── Revoked JWT Tokens ────────────────────────────────────────────────────────
+
+class RevokedToken(db.Model):
+    __tablename__ = "revoked_tokens"
+
+    id         = db.Column(db.String(36), primary_key=True, default=_uuid)
+    jti        = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    token_type = db.Column(db.String(20), default="access")
+    user_id    = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    revoked_at = db.Column(db.DateTime, default=_now)

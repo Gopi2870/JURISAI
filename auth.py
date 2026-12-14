@@ -5,6 +5,7 @@ Authentication utilities — JWT tokens, password hashing, OTP generation.
 import re
 import secrets
 import string
+import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
@@ -13,7 +14,10 @@ import jwt
 from flask import request, jsonify, g
 
 import config
-from models import db, User, OTPRecord
+from models import db, User, OTPRecord, RevokedToken
+
+JWT_ISSUER = "jurisai"
+JWT_AUDIENCE = "jurisai-api"
 
 
 # ── Password ─────────────────────────────────────────────────────────────────
@@ -28,18 +32,43 @@ def check_password(plain: str, hashed: str) -> bool:
 
 # ── JWT ───────────────────────────────────────────────────────────────────────
 
-def create_token(user_id: str, role: str) -> str:
+def create_token(user_id: str, role: str, token_type: str = "access") -> str:
+    now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
         "role": role,
-        "iat": datetime.now(timezone.utc),
-        "exp": datetime.now(timezone.utc) + timedelta(hours=config.JWT_EXPIRY_HOURS),
+        "type": token_type,
+        "jti": str(uuid.uuid4()),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "iat": now,
+        "exp": now + timedelta(hours=config.JWT_EXPIRY_HOURS),
     }
     return jwt.encode(payload, config.SECRET_KEY, algorithm="HS256")
 
 
 def decode_token(token: str) -> dict:
-    return jwt.decode(token, config.SECRET_KEY, algorithms=["HS256"])
+    return jwt.decode(
+        token,
+        config.SECRET_KEY,
+        algorithms=["HS256"],
+        issuer=JWT_ISSUER,
+        audience=JWT_AUDIENCE,
+    )
+
+
+def is_token_revoked(jti: str) -> bool:
+    if not jti:
+        return False
+    return RevokedToken.query.filter_by(jti=jti).first() is not None
+
+
+def revoke_token(jti: str, user_id: str | None, expires_at: datetime, token_type: str = "access") -> None:
+    if not jti or is_token_revoked(jti):
+        return
+    record = RevokedToken(jti=jti, user_id=user_id, expires_at=expires_at, token_type=token_type)
+    db.session.add(record)
+    db.session.commit()
 
 
 # ── Decorators ────────────────────────────────────────────────────────────────
@@ -54,14 +83,19 @@ def login_required(f):
         try:
             payload = decode_token(token)
         except jwt.ExpiredSignatureError:
-            return jsonify({"error": "Token expired"}), 401
+            return jsonify({"error": "Token expired", "code": "TOKEN_EXPIRED"}), 401
         except jwt.InvalidTokenError:
-            return jsonify({"error": "Invalid token"}), 401
+            return jsonify({"error": "Invalid token", "code": "INVALID_TOKEN"}), 401
+        if payload.get("type", "access") != "access":
+            return jsonify({"error": "Invalid token type", "code": "INVALID_TOKEN_TYPE"}), 401
+        if is_token_revoked(payload.get("jti", "")):
+            return jsonify({"error": "Token has been revoked", "code": "TOKEN_REVOKED"}), 401
         user = db.session.get(User, payload["sub"])
         if not user or not user.is_active:
             return jsonify({"error": "User not found or inactive"}), 401
         g.current_user = user
-        g.token_role   = payload.get("role", user.role)
+        g.token_role = payload.get("role", user.role)
+        g.token_payload = payload
         return f(*args, **kwargs)
     return decorated
 

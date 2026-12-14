@@ -4,9 +4,9 @@ Repository: https://github.com/Gopi2870/JURISAI
 
 ## Summary
 - **Target PRs:** 100 (10 phases × 10 PRs)
-- **PRs Created:** 39
-- **PRs Merged:** 39
-- **Current Phase:** Phase 4 — Database and API development (PR 31–40)
+- **PRs Created:** 40
+- **PRs Merged:** 40
+- **Current Phase:** Phase 5 — Security and authentication (PR 41–50)
 
 ## PR Log
 
@@ -51,3 +51,4 @@ Repository: https://github.com/Gopi2870/JURISAI
 | 37 | 4 | Add Knowledge Base search/detail and admin PATCH endpoints | `api/pr-037-knowledge-base-search-and-patch` | `b2579b3` | https://github.com/Gopi2870/JURISAI/pull/37 | 81 passed | Pass | Merged | +151/-2 |
 | 38 | 4 | Add document download and PATCH metadata/case-linking endpoints | `api/pr-038-document-download-and-patch` | `1badd1d` | https://github.com/Gopi2870/JURISAI/pull/38 | 82 passed | Pass | Merged | +118/-4 |
 | 39 | 4 | Add dynamic OpenAPI 3.0.3 spec and Swagger UI docs | `api/pr-039-openapi-spec-and-docs` | `2023533` | https://github.com/Gopi2870/JURISAI/pull/39 | 84 passed | Pass | Merged | +201/-2 |
+| 40 | 4 | Add /api/v1 versioned routing middleware and contract tests | `api/pr-040-v1-versioning-and-contract-tests` | `92ada1d` | https://github.com/Gopi2870/JURISAI/pull/40 | 86 passed | Pass | Merged | +84/-2 |
