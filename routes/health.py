@@ -11,6 +11,15 @@ from routes.helpers import active_session_count
 health_bp = Blueprint("health", __name__)
 
 
+def _app_version() -> str:
+    version_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "VERSION")
+    try:
+        with open(version_path, "r", encoding="utf-8") as fh:
+            return fh.read().strip() or "1.0.0"
+    except OSError:
+        return "1.0.0"
+
+
 @health_bp.route("/")
 @health_bp.route("/index.html")
 def serve_ui():
@@ -19,7 +28,11 @@ def serve_ui():
 
 @health_bp.route("/api/health")
 def health():
-    return jsonify({"status": "ok", "active_sessions": active_session_count()})
+    return jsonify({
+        "status": "ok",
+        "version": _app_version(),
+        "active_sessions": active_session_count(),
+    })
 
 
 @health_bp.route("/api/health/live")
